@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 /**
  * Multi-mode stage workbench skeletons (React + Tailwind).
  * Content currently renders inside the Tauri child webview (exhibit.html);
@@ -24,7 +25,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../../lib/utils";
 
 export function NovelWorkbench({
-  chapters = ["第一章", "第二章", "第三章"],
+  chapters = [t("第一章"), t("第二章"), t("第三章")],
   active = 0,
 }: {
   chapters?: string[];
@@ -36,7 +37,7 @@ export function NovelWorkbench({
         <div className="border-b border-line px-3 py-2">
           <input
             type="search"
-            placeholder="找章节"
+            placeholder={t("找章节")}
             className="w-full rounded-full border border-line bg-card px-3 py-1.5 text-[12px] outline-none focus:border-line-strong"
           />
         </div>
@@ -59,7 +60,7 @@ export function NovelWorkbench({
       </aside>
       <div className="plaza-scroll min-h-0 flex-1 overflow-y-auto">
         <article className="mx-auto max-w-[72ch] px-8 py-10 font-serif text-[18px] leading-[1.85] text-ink">
-          <p className="text-muted">选左侧章节开始阅读。行宽约 65–72ch，字号与护眼纸色由展厅顶栏调节。</p>
+          <p className="text-muted">{t("选左侧章节开始阅读。行宽约 65–72ch，字号与护眼纸色由展厅顶栏调节。")}</p>
         </article>
       </div>
     </div>
@@ -67,7 +68,7 @@ export function NovelWorkbench({
 }
 
 export function MusicWorkbench({
-  tracks = ["曲目一", "曲目二", "曲目三"],
+  tracks = [t("曲目一"), t("曲目二"), t("曲目三")],
   current = 0,
 }: {
   tracks?: string[];
@@ -105,16 +106,16 @@ export function MusicWorkbench({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <IconBtn label="上一首">
+            <IconBtn label={t("上一首")}>
               <SkipBack className="size-4" />
             </IconBtn>
-            <IconBtn label="播放" strong>
+            <IconBtn label={t("播放")} strong>
               <Play className="size-4" />
             </IconBtn>
-            <IconBtn label="下一首">
+            <IconBtn label={t("下一首")}>
               <SkipForward className="size-4" />
             </IconBtn>
-            <IconBtn label="音量">
+            <IconBtn label={t("音量")}>
               <Volume2 className="size-4" />
             </IconBtn>
           </div>
@@ -125,7 +126,7 @@ export function MusicWorkbench({
 }
 
 export function VideoWorkbench({
-  episodes = ["第 1 集", "第 2 集", "第 3 集"],
+  episodes = [t("第 1 集"), t("第 2 集"), t("第 3 集")],
   current = 0,
 }: {
   episodes?: string[];
@@ -134,7 +135,7 @@ export function VideoWorkbench({
   return (
     <div className="flex h-full min-h-0 bg-[#0c0a08] text-[#f6efe4]">
       <aside className="flex w-56 shrink-0 flex-col border-r border-white/10 bg-black/40">
-        <p className="px-3 py-2 text-[11px] tracking-wide text-white/50">片单</p>
+        <p className="px-3 py-2 text-[11px] tracking-wide text-white/50">{t("片单")}</p>
         <ul className="plaza-scroll min-h-0 flex-1 overflow-y-auto p-2">
           {episodes.map((title, index) => (
             <li key={title}>
@@ -157,14 +158,14 @@ export function VideoWorkbench({
           <Film className="size-12 text-white/20" />
         </div>
         <div className="flex items-center gap-2 border-t border-white/10 px-4 py-2.5">
-          <IconBtn label="播放" strong>
+          <IconBtn label={t("播放")} strong>
             <Pause className="size-4" />
           </IconBtn>
           <div className="h-1 min-w-0 flex-1 rounded-full bg-white/15">
             <div className="h-full w-2/5 rounded-full bg-ember" />
           </div>
           <span className="text-[11px] text-white/50 tabular-nums">1.0×</span>
-          <IconBtn label="全屏">
+          <IconBtn label={t("全屏")}>
             <Maximize2 className="size-4" />
           </IconBtn>
         </div>
@@ -199,7 +200,7 @@ export function DocumentWorkbench({
       </aside>
       <div className="plaza-scroll min-h-0 flex-1 overflow-y-auto px-8 py-8">
         <div className="mx-auto max-w-[72ch] rounded-2xl border border-line bg-card px-6 py-5 text-[14px] leading-7 text-ink shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
-          Markdown / PDF / 文本在此干净排版预览，避免原始代码墙与厚边框。
+          {t("Markdown / PDF / 文本在此干净排版预览，避免原始代码墙与厚边框。")}
         </div>
       </div>
     </div>
@@ -210,23 +211,23 @@ export function SiteWorkbench({ path = "/" }: { path?: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper">
       <div className="flex shrink-0 items-center gap-2 border-b border-line bg-card px-3 py-2">
-        <IconBtn label="后退">
+        <IconBtn label={t("后退")}>
           <ChevronLeft className="size-4" />
         </IconBtn>
-        <IconBtn label="前进">
+        <IconBtn label={t("前进")}>
           <ChevronRight className="size-4" />
         </IconBtn>
-        <IconBtn label="刷新">
+        <IconBtn label={t("刷新")}>
           <RefreshCw className="size-3.5" />
         </IconBtn>
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-sidebar px-3 py-1.5 text-[12px] text-muted">
           <Globe className="size-3.5 shrink-0" />
           <span className="truncate">{path}</span>
         </div>
-        <span className="hidden text-[11px] text-soft sm:inline">沙箱隔离 · 可在外部浏览器打开</span>
+        <span className="hidden text-[11px] text-soft sm:inline">{t("沙箱隔离 · 可在外部浏览器打开")}</span>
       </div>
       <div className="grid min-h-0 flex-1 place-items-center bg-sidebar text-[13px] text-muted">
-        WebView 在此渲染完整网页
+        {t("WebView 在此渲染完整网页")}
       </div>
     </div>
   );

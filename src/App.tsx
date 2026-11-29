@@ -1,6 +1,8 @@
+import { localizeBackendText, t, useI18n } from "./i18n";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   Footprints,
+  Languages,
   MessageCircle,
   Plus,
   Search,
@@ -33,6 +35,7 @@ type Desk = "market" | "kept" | "trail" | "talk" | "help" | "stall";
 export default function App() {
   const error = useSession((state) => state.error);
   const stage = useSession((state) => state.stage);
+  const { mode, setMode, locale } = useI18n();
   const desktop = isTauri();
   const [desk, setDesk] = useState<Desk>("market");
   const [draft, setDraft] = useState("");
@@ -75,9 +78,9 @@ export default function App() {
       <header className="relative z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-card/90 px-4 backdrop-blur-md sm:px-5">
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-xl border border-line bg-sidebar text-[13px] font-semibold tracking-tight text-ember">
-            摊
+            {t("摊")}
           </span>
-          <h1 className="text-[15px] font-semibold tracking-tight">闪摊</h1>
+          <h1 className="text-[15px] font-semibold tracking-tight">{t("闪摊")}</h1>
         </div>
 
         {browsing ? (
@@ -107,14 +110,14 @@ export default function App() {
                   event.currentTarget.blur();
                 }
               }}
-              placeholder="搜索摊名、一句话或标签"
-              aria-label="搜索摊名、一句话或标签"
+              placeholder={t("搜索摊名、一句话或标签")}
+              aria-label={t("搜索摊名、一句话或标签")}
               className="w-full rounded-full border border-line bg-sidebar py-2 pr-14 pl-9 text-[13px] outline-none transition placeholder:text-soft focus:border-line-strong focus:bg-card"
             />
             {draft ? (
               <button
                 type="button"
-                aria-label="清空搜索"
+                aria-label={t("清空搜索")}
                 onClick={() => {
                   setDraft("");
                   setQuery("");
@@ -132,11 +135,21 @@ export default function App() {
           </label>
         ) : (
           <p className="mx-auto min-w-0 flex-1 truncate text-center text-[15px] font-medium text-muted">
-            {desk === "stall" ? "摆摊" : desk === "talk" ? "夜谈" : "互助"}
+            {desk === "stall" ? t("摆摊") : desk === "talk" ? t("夜谈") : t("互助")}
           </p>
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMode(mode === "auto" ? "zh" : mode === "zh" ? "en" : "auto")}
+            title={t(mode === "auto" ? "语言：跟随系统" : mode === "zh" ? "语言：中文" : "语言：English")}
+            aria-label={t(mode === "auto" ? "语言：跟随系统" : mode === "zh" ? "语言：中文" : "语言：English")}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-card hover:text-ink"
+          >
+            <Languages className="size-4" strokeWidth={1.75} />
+            <span className="sr-only">{mode === "auto" ? locale.toUpperCase() : mode.toUpperCase()}</span>
+          </button>
           <StatusCapsule />
           <button
             type="button"
@@ -144,60 +157,60 @@ export default function App() {
             className="inline-flex items-center gap-1.5 rounded-full bg-ember px-3 py-1.5 text-[12px] font-medium text-white shadow-[0_8px_18px_rgba(180,83,9,0.2)] transition hover:bg-ember-dark"
           >
             <Plus className="size-3.5" strokeWidth={2} />
-            <span className="hidden sm:inline">我要摆摊</span>
-            <span className="sm:hidden">摆摊</span>
+            <span className="hidden sm:inline">{t("我要摆摊")}</span>
+            <span className="sm:hidden">{t("摆摊")}</span>
           </button>
         </div>
       </header>
 
       {desktop ? null : (
         <p className="border-b border-line bg-clay px-5 py-2 text-[13px] leading-6 text-ember-dark">
-          这是浏览器预览。选文件夹和真正串门，请在闪摊窗口里操作。
+          {t("这是浏览器预览。选文件夹和真正串门，请在闪摊窗口里操作。")}
         </p>
       )}
       {error ? (
-        <p className="border-b border-line bg-clay px-5 py-2 text-[13px] leading-6 text-ember-dark">{error}</p>
+        <p className="border-b border-line bg-clay px-5 py-2 text-[13px] leading-6 text-ember-dark">{localizeBackendText(error)}</p>
       ) : null}
       {stage ? null : <RouteBanner />}
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="plaza-scroll flex min-h-0 w-[15.5rem] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar xl:w-[17.5rem] 2xl:w-72">
-          <nav className="flex flex-col gap-0.5 px-2.5 pt-3 xl:px-3">
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <aside className="plaza-scroll flex min-h-0 shrink-0 flex-col overflow-hidden border-b border-line bg-sidebar sm:w-[15.5rem] sm:overflow-y-auto sm:border-b-0 sm:border-r xl:w-[17.5rem] 2xl:w-72">
+          <nav className="flex shrink-0 flex-row gap-0.5 overflow-x-auto px-2.5 py-2 sm:flex-col sm:overflow-visible sm:pt-3 sm:pb-0 xl:px-3">
             <NavButton
               active={desk === "market"}
               icon={<Store className="size-4" strokeWidth={1.5} />}
-              label="广场"
+              label={t("广场")}
               onClick={() => setDesk("market")}
             />
             <NavButton
               active={desk === "kept"}
               icon={<Star className="size-4" strokeWidth={1.5} />}
-              label="常去"
+              label={t("常去")}
               count={<KeptBadge />}
               onClick={() => setDesk("kept")}
             />
             <NavButton
               active={desk === "trail"}
               icon={<Footprints className="size-4" strokeWidth={1.5} />}
-              label="足迹"
+              label={t("足迹")}
               count={<TrailBadge />}
               onClick={() => setDesk("trail")}
             />
             <NavButton
               active={desk === "talk"}
               icon={<MessageCircle className="size-4" strokeWidth={1.5} />}
-              label="夜谈"
+              label={t("夜谈")}
               count={<TalkBadge active={desk === "talk"} />}
               onClick={() => setDesk("talk")}
             />
             <NavButton
               active={desk === "help"}
               icon={<Share2 className="size-4" strokeWidth={1.5} />}
-              label="互助"
+              label={t("互助")}
               onClick={() => setDesk("help")}
             />
           </nav>
-          <div className="mt-auto flex flex-col gap-2 px-2.5 pt-4 pb-4 xl:px-3">
+          <div className="flex shrink-0 flex-row items-center gap-2 overflow-x-auto px-2.5 py-2 sm:mt-auto sm:flex-col sm:items-stretch sm:overflow-visible sm:py-0 sm:pt-4 sm:pb-4 xl:px-3">
             <MyStallCard active={desk === "stall"} onOpen={() => setDesk("stall")} />
             <button
               type="button"
@@ -205,7 +218,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-xl px-2.5 py-2 text-[12px] text-muted transition hover:bg-card hover:text-ink"
             >
               <Ticket className="size-3.5" strokeWidth={1.5} />
-              有分享码
+              {t("有分享码")}
             </button>
           </div>
         </aside>
@@ -249,7 +262,7 @@ function NavButton({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={cn(
-        "flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-left text-[13px] transition",
+        "flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-left text-[13px] transition",
         active
           ? "bg-card font-medium text-ink shadow-[0_1px_2px_rgba(28,25,23,0.06)] ring-1 ring-line"
           : "text-muted hover:bg-card/70 hover:text-ink",

@@ -2,7 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { listPlaza } from "../lib/api";
 import { sameStalls } from "../lib/plaza";
-import { errorText } from "../lib/utils";
+import { errorMessage } from "../lib/utils";
 import type { PlazaStall } from "../types/ipc";
 
 const FRESH_MS = 15 * 60 * 1000;
@@ -89,7 +89,7 @@ export function startPlaza(): () => void {
       if (token !== generation) {
         return;
       }
-      usePlazaStore.getState().fail(errorText(error));
+      usePlazaStore.getState().fail(errorMessage(error));
     }
   };
   void pull();

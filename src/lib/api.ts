@@ -1,45 +1,83 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { HelperOffer, HelperStatus, HostInfo, PlazaSnapshot, RouteStatus, ScanReport, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
+import { t } from "../i18n";
+import type { AppPlatform, HelperOffer, HelperStatus, HostInfo, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
+
+let cachedPlatform: AppPlatform | null = null;
 
 export function inDesktopApp(): boolean {
   return isTauri();
 }
 
-function assertDesktop(): void {
+async function getAppPlatform(): Promise<AppPlatform> {
+  if (cachedPlatform) {
+    return cachedPlatform;
+  }
   if (!isTauri()) {
-    throw new Error("请使用「闪摊」桌面窗口。浏览器页面没有系统权限，不能选择文件夹或建立连接。");
+    cachedPlatform = "browser";
+    return cachedPlatform;
+  }
+  try {
+    const platform = await invoke<AppPlatform>("app_platform");
+    cachedPlatform = platform;
+    return cachedPlatform;
+  } catch {
+    cachedPlatform = "desktop";
+    return cachedPlatform;
   }
 }
 
-export async function pickFolder(): Promise<string | null> {
-  assertDesktop();
+function assertHostApp(): void {
+  if (!isTauri()) {
+    throw new Error(t("请在闪摊应用中打开此页面"));
+  }
+}
+
+export async function pickFolder(): Promise<PickedFolder | null> {
+  assertHostApp();
+  const platform = await getAppPlatform();
+  if (platform === "android") {
+    const picked = await invoke<PickedFolder>("pick_saf_folder");
+    return picked;
+  }
   const selected = await open({
     directory: true,
     multiple: false,
-    title: "选择要开张的文件夹",
+    title: t("选择要开张的文件夹"),
   });
-  return typeof selected === "string" ? selected : null;
+  if (typeof selected !== "string") {
+    return null;
+  }
+  const parts = selected.split(/[/\\]/).filter(Boolean);
+  const label = parts.length > 0 ? parts[parts.length - 1] : selected;
+  return { path: selected, label, snapshot: false };
 }
 
-export function scanFolder(root: string): Promise<ScanReport> {
-  assertDesktop();
+export function scanFolder(root: string, label?: string): Promise<ScanReport> {
+  assertHostApp();
+  if (label) {
+    return invoke("scan_folder", { root, label });
+  }
   return invoke("scan_folder", { root });
 }
 
 export function startHost(input: {
   mode: string;
   root?: string;
+  label?: string;
   port?: number;
   blurb?: string;
   password?: string;
 }): Promise<HostInfo> {
-  assertDesktop();
-  const payload: { mode: string; root?: string; port?: number; blurb?: string; password?: string } = {
+  assertHostApp();
+  const payload: { mode: string; root?: string; label?: string; port?: number; blurb?: string; password?: string } = {
     mode: input.mode,
   };
   if (input.root) {
     payload.root = input.root;
+  }
+  if (input.label) {
+    payload.label = input.label;
   }
   if (input.port) {
     payload.port = input.port;
@@ -54,32 +92,32 @@ export function startHost(input: {
 }
 
 export function stopHost(): Promise<void> {
-  assertDesktop();
+  assertHostApp();
   return invoke("stop_host");
 }
 
 export function hostStatus(): Promise<HostInfo | null> {
-  assertDesktop();
+  assertHostApp();
   return invoke("host_status");
 }
 
 export function listPlaza(): Promise<PlazaSnapshot> {
-  assertDesktop();
+  assertHostApp();
   return invoke("list_plaza");
 }
 
 export function traffic(): Promise<TrafficSnapshot> {
-  assertDesktop();
+  assertHostApp();
   return invoke("traffic");
 }
 
 export function routeStatus(): Promise<RouteStatus> {
-  assertDesktop();
+  assertHostApp();
   return invoke("route_status");
 }
 
 export function helperStatus(): Promise<HelperStatus> {
-  assertDesktop();
+  assertHostApp();
   return invoke("helper_status");
 }
 
@@ -88,7 +126,7 @@ export function helperSet(
   limitBps?: number,
   listenPort?: number | null,
 ): Promise<HelperStatus> {
-  assertDesktop();
+  assertHostApp();
   return invoke("helper_set", {
     enabled,
     limitBps: limitBps ?? null,
@@ -97,46 +135,46 @@ export function helperSet(
 }
 
 export function helperList(exclude?: string): Promise<HelperOffer[]> {
-  assertDesktop();
+  assertHostApp();
   return invoke("helper_list", { exclude: exclude ?? null });
 }
 
 export function useHelper(helperId: string): Promise<StageInfo> {
-  assertDesktop();
+  assertHostApp();
   return invoke("use_helper", { helperId });
 }
 
 export function talkSnapshot(): Promise<TalkSnapshot> {
-  assertDesktop();
+  assertHostApp();
   return invoke("talk_snapshot");
 }
 
 export function talkSend(text: string, name: string): Promise<TalkSnapshot> {
-  assertDesktop();
+  assertHostApp();
   return invoke("talk_send", { text, name });
 }
 
 export function openDiscovered(endpointId: string, title: string, password?: string): Promise<StageInfo> {
-  assertDesktop();
+  assertHostApp();
   return invoke("open_discovered", { endpointId, title, password: password ?? "" });
 }
 
 export function openGuest(shareCode: string, password?: string): Promise<StageInfo> {
-  assertDesktop();
+  assertHostApp();
   return invoke("open_guest", { shareCode, password: password ?? "" });
 }
 
 export function openPreview(url: string, title: string): Promise<StageInfo> {
-  assertDesktop();
+  assertHostApp();
   return invoke("open_preview", { url, title });
 }
 
 export function placeStage(bounds: { x: number; y: number; width: number; height: number }): Promise<void> {
-  assertDesktop();
+  assertHostApp();
   return invoke("place_stage_bounds", bounds);
 }
 
 export function closeStage(): Promise<void> {
-  assertDesktop();
+  assertHostApp();
   return invoke("close_stage");
 }

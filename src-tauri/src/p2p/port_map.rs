@@ -26,7 +26,9 @@ impl PortMap {
         enabled: bool,
         local_port: Option<u16>,
     ) -> Option<Self> {
-        if !enabled {
+        // Android apps sit behind the platform network stack; router port mapping
+        // is neither available nor desirable there. Relay/helper remain the fallback.
+        if cfg!(target_os = "android") || !enabled {
             return None;
         }
         let port = NonZeroU16::new(local_port?)?;

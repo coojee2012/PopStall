@@ -1,7 +1,8 @@
+import { localize, t } from "../../i18n";
 import { Copy, Eye, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSession } from "../../stores/session";
-import { cn, errorText } from "../../lib/utils";
+import { cn, errorMessage } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { toast } from "../ui/toast";
 
@@ -30,7 +31,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
       await navigator.clipboard.writeText(host.shareCode);
       toast("分享码已复制");
     } catch (error) {
-      toast(errorText(error), "warn");
+      toast(errorMessage(error), "warn");
     }
   }
 
@@ -46,31 +47,31 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
           <>
             <span className="flex items-center gap-2 text-[11px] font-medium text-pine">
               <span className="live-dot size-1.5 rounded-full bg-pine" />
-              {host.locked ? "私密营业" : "营业中"}
+              {host.locked ? t("私密营业") : t("营业中")}
             </span>
             <span className="mt-1.5 block truncate text-[15px] font-medium tracking-tight text-ink">
               {stallName(host.root)}
             </span>
             <span className="mt-1 block truncate text-[12px] text-muted">
-              {host.modeLabel}
+              {localize(host.modeLabel)}
               {openedAt ? ` · ${formatStay(openedAt, now)}` : ""}
             </span>
             {blurb ? (
               <span className="mt-2 block line-clamp-2 text-[12px] leading-5 text-ink/80">{blurb}</span>
             ) : null}
             {host.relayReady ? null : (
-              <span className="mt-1 block text-[11px] text-ember-dark">中继还在接上</span>
+              <span className="mt-1 block text-[11px] text-ember-dark">{t("中继还在接上")}</span>
             )}
           </>
         ) : (
           <>
             <span className="flex items-center gap-2 text-[11px] font-medium text-muted">
               <Store className="size-3.5" />
-              我的摊位
+              {t("我的摊位")}
             </span>
-            <span className="mt-1.5 block text-[15px] font-medium tracking-tight text-ink">今晚还没摆摊</span>
+            <span className="mt-1.5 block text-[15px] font-medium tracking-tight text-ink">{t("今晚还没摆摊")}</span>
             <span className="mt-1 block text-[12px] leading-5 text-muted">
-              选文件夹或映射端口，广场上的人就能进来。
+              {t("选文件夹或映射端口，广场上的人就能进来。")}
             </span>
           </>
         )}
@@ -84,7 +85,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
             onClick={() => void openPreview()}
           >
             <Eye className="size-3.5" />
-            预览
+            {t("预览")}
           </Button>
           <Button
             variant="quiet"
@@ -93,7 +94,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
             onClick={() => void copyCode()}
           >
             <Copy className="size-3.5" />
-            分享
+            {t("分享")}
           </Button>
           <Button
             variant="danger"
@@ -102,7 +103,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
             disabled={busy}
             onClick={() => void stopHost()}
           >
-            {busy ? "…" : "打烊"}
+            {busy ? "…" : t("打烊")}
           </Button>
         </div>
       ) : (
@@ -111,7 +112,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
           onClick={onOpen}
           className="mt-3 w-full rounded-xl border border-line px-3 py-2 text-left text-[12px] text-muted transition hover:bg-sidebar hover:text-ink"
         >
-          管理摊位设置 →
+          {t("管理摊位设置 →")}
         </button>
       )}
     </div>
@@ -126,9 +127,11 @@ function stallName(root: string) {
 function formatStay(openedAt: number, now: number) {
   const minutes = Math.max(1, Math.round((now - openedAt) / 60000));
   if (minutes < 60) {
-    return `已摆 ${minutes} 分钟`;
+    return t("已摆 {n} 分钟", { n: minutes });
   }
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest > 0 ? `已摆 ${hours} 小时 ${rest} 分` : `已摆 ${hours} 小时`;
+  return rest > 0
+    ? t("已摆 {n} 小时 {rest} 分", { n: hours, rest })
+    : t("已摆 {n} 小时", { n: hours });
 }

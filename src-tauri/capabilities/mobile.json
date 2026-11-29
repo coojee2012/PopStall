@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android capability grants IPC only to the main webview. stage-* labels intentionally match no capability.",
+  "platforms": ["android"],
+  "webviews": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "dialog:default",
+    "fs:default"
+  ]
+}

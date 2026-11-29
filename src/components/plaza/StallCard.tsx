@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { Star } from "lucide-react";
 import { memo } from "react";
 import { togglePin } from "../../lib/memory";
@@ -27,13 +28,13 @@ export const StallCard = memo(function StallCard({
   const meta = kindMeta(kind);
   const Icon = meta.Icon;
   const fresh = stall.live && stall.freshAt > Date.now();
-  const subtitle = stallSubtitle(stall);
+  const subtitle = localizeBackendText(stallSubtitle(stall));
   const chips = [
     kindName(kind),
-    stall.locked ? "要密码" : null,
-    fresh ? "刚出现" : null,
-    stall.live ? null : "今晚没开",
-    justSeen ? "刚看过" : null,
+    stall.locked ? t("要密码") : null,
+    fresh ? t("刚出现") : null,
+    stall.live ? null : t("今晚没开"),
+    justSeen ? t("刚看过") : null,
   ].filter(Boolean);
 
   return (
@@ -77,12 +78,12 @@ export const StallCard = memo(function StallCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h3 className="min-w-0 truncate text-[15px] font-semibold tracking-tight text-ink">
-                  {stall.title}
+                  {localizeBackendText(stall.title)}
                 </h3>
                 {stall.live ? (
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium text-pine">
                     <span className="live-dot size-1.5 rounded-full bg-pine" />
-                    在线
+                    {t("在线")}
                   </span>
                 ) : null}
               </div>
@@ -97,7 +98,7 @@ export const StallCard = memo(function StallCard({
             </div>
             <button
               type="button"
-              aria-label={stall.pinned ? "从常去拿下" : "标成常去"}
+              aria-label={stall.pinned ? t("从常去拿下") : t("标成常去")}
               onClick={(event) => {
                 event.stopPropagation();
                 togglePin(stall);
@@ -128,7 +129,7 @@ export const StallCard = memo(function StallCard({
               onOpen();
             }}
           >
-            进入
+            {t("进入")}
           </Button>
         ) : null}
       </div>
@@ -152,10 +153,10 @@ export const StallRow = memo(function StallRow({
   const Icon = meta.Icon;
   const fresh = stall.live && stall.freshAt > Date.now();
   const chips = [
-    stall.label || kindName(kind),
-    stall.locked ? "要密码" : null,
-    fresh ? "刚出现" : null,
-    justSeen ? "刚刚看过" : null,
+    localizeBackendText(stall.label) || kindName(kind),
+    stall.locked ? t("要密码") : null,
+    fresh ? t("刚出现") : null,
+    justSeen ? t("刚刚看过") : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -179,7 +180,7 @@ export const StallRow = memo(function StallRow({
           className="min-w-0 flex-1 text-left disabled:cursor-wait"
         >
           <span className="block truncate text-[15px] font-semibold tracking-tight leading-tight">
-            {stall.title}
+            {localizeBackendText(stall.title)}
           </span>
           <span className="mt-0.5 block h-5 truncate text-[12px] text-ink/75">
             {stallSubtitle(stall)}
@@ -189,17 +190,17 @@ export const StallRow = memo(function StallRow({
       ) : (
         <div className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold tracking-tight leading-tight">
-            {stall.title}
+            {localizeBackendText(stall.title)}
           </span>
           <span className="mt-0.5 block h-5 truncate text-[12px] text-ink/75">
             {stallSubtitle(stall)}
           </span>
-          <span className="mt-0.5 block truncate text-[11px] text-soft">今晚还没开</span>
+          <span className="mt-0.5 block truncate text-[11px] text-soft">{t("今晚还没开")}</span>
         </div>
       )}
       <button
         type="button"
-        aria-label={stall.pinned ? "从常去拿下" : "标成常去"}
+        aria-label={stall.pinned ? t("从常去拿下") : t("标成常去")}
         onClick={() => togglePin(stall)}
         className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-sidebar"
       >

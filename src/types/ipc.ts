@@ -2,6 +2,14 @@ export type ThemeId = "image" | "music" | "video" | "novel" | "document";
 
 export type StallChoice = ThemeId | "site" | "app";
 
+export type AppPlatform = "android" | "desktop" | "browser";
+
+export type PickedFolder = {
+  path: string;
+  label: string;
+  snapshot: boolean;
+};
+
 export type ScanReport = {
   root: string;
   folderName: string;

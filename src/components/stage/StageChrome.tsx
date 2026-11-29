@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { kindMeta, stallKind } from "../../lib/plaza";
@@ -38,11 +39,11 @@ export function StageChrome({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-sidebar px-2.5 py-1.5 text-[12px] font-medium text-ink transition hover:bg-paper disabled:opacity-50"
         >
           <ArrowLeft className="size-3.5" strokeWidth={1.75} />
-          返回广场
+          {t("返回广场")}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-[14px] font-semibold tracking-tight">{stage.title}</p>
+            <p className="truncate text-[14px] font-semibold tracking-tight">{localizeBackendText(stage.title)}</p>
             <span
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
@@ -54,17 +55,17 @@ export function StageChrome({
             </span>
           </div>
           <p className="truncate text-[11px] text-muted">
-            {stage.kind === "guest" ? "串门中 · 本地直连" : "本机预览"}
-            {stage.label ? ` · ${stage.label}` : ""}
+            {stage.kind === "guest" ? t("串门中 · 本地直连") : t("本机预览")}
+            {stage.label ? ` · ${localizeBackendText(stage.label)}` : ""}
           </p>
         </div>
         {isSite ? (
           <span
             className="hidden max-w-[14rem] items-center gap-1 truncate text-[11px] text-soft xl:inline-flex 2xl:max-w-none"
-            title="系统 WebView 沙箱：同源 API/WS 可走代理；无浏览器扩展，外链窗口已拦截"
+            title={t("系统 WebView 沙箱：同源 API/WS 可走代理；无浏览器扩展，外链窗口已拦截")}
           >
             <ExternalLink className="size-3 shrink-0" strokeWidth={1.75} />
-            WebView 沙箱 · 同源可访问
+            {t("WebView 沙箱 · 同源可访问")}
           </span>
         ) : null}
         {extra}

@@ -1,0 +1,210 @@
+package app.popstall.android
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.UUID
+
+private const val MAX_SNAPSHOT_DEPTH = 8
+private const val MAX_SNAPSHOT_FILES = 5000
+private const val MAX_SNAPSHOT_BYTES = 1024L * 1024L * 1024L
+private val SKIPPED_NAMES = setOf(
+    "node_modules", "target", "dist", "vendor", "__pycache__", "build", "coverage"
+)
+
+private class CopyState {
+    var files: Int = 0
+    var bytes: Long = 0
+}
+
+@InvokeArg
+class OpenStageArgs {
+    lateinit var url: String
+    lateinit var label: String
+    var port: Int = 0
+}
+
+@TauriPlugin
+class SafPlugin(private val activity: Activity) : Plugin(activity) {
+    @Command
+    fun openStage(invoke: Invoke) {
+        val args = invoke.parseArgs(OpenStageArgs::class.java)
+        StageActivity.launch(activity, args.url, args.label, args.port)
+        invoke.resolve()
+    }
+
+    @Command
+    fun closeStage(invoke: Invoke) {
+        StageActivity.close()
+        invoke.resolve()
+    }
+
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        try {
+            startActivityForResult(invoke, intent, "onFolderPicked")
+        } catch (error: Exception) {
+            invoke.reject(error.message ?: "Unable to open folder picker")
+        }
+    }
+
+    @ActivityCallback
+    fun onFolderPicked(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            invoke.reject("Folder selection cancelled")
+            return
+        }
+        val uri = result.data?.data
+        if (uri == null) {
+            invoke.reject("No folder URI returned")
+            return
+        }
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+        }
+
+        val label = displayNameForTree(uri) ?: uri.lastPathSegment ?: "Selected folder"
+        var snapshot: File? = null
+        Thread {
+            try {
+                snapshot = File(activity.filesDir, "popstall/imports/${UUID.randomUUID()}")
+                snapshot!!.mkdirs()
+                val state = CopyState()
+                copyChildren(
+                    treeUri = uri,
+                    parentDocumentId = DocumentsContract.getTreeDocumentId(uri),
+                    target = snapshot!!,
+                    depth = 0,
+                    state = state,
+                )
+                val ret = JSObject().apply {
+                    put("path", snapshot!!.absolutePath)
+                    put("label", label)
+                    put("snapshot", true)
+                }
+                invoke.resolve(ret)
+            } catch (error: Exception) {
+                snapshot?.deleteRecursively()
+                invoke.reject(error.message ?: "Unable to import folder")
+            }
+        }.start()
+    }
+
+    private fun displayNameForTree(uri: Uri): String? {
+        val documentId = DocumentsContract.getTreeDocumentId(uri)
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(uri, documentId)
+        val projection = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        activity.contentResolver.query(documentUri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                return cursor.getString(0)
+            }
+        }
+        return null
+    }
+
+    private fun copyChildren(
+        treeUri: Uri,
+        parentDocumentId: String,
+        target: File,
+        depth: Int,
+        state: CopyState,
+    ) {
+        if (depth > MAX_SNAPSHOT_DEPTH) {
+            throw IllegalStateException("Snapshot depth limit exceeded")
+        }
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+        activity.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext()) {
+                val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                if (name.isNullOrEmpty() || !safeName(name) || SKIPPED_NAMES.contains(name)) {
+                    continue
+                }
+                val documentId = if (idIndex >= 0) cursor.getString(idIndex) else null
+                if (documentId.isNullOrEmpty()) {
+                    continue
+                }
+                val mimeType = if (mimeIndex >= 0) cursor.getString(mimeIndex) else null
+                if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    val childDir = File(target, name)
+                    childDir.mkdirs()
+                    copyChildren(treeUri, documentId, childDir, depth + 1, state)
+                    continue
+                }
+                state.files += 1
+                if (state.files > MAX_SNAPSHOT_FILES) {
+                    throw IllegalStateException("Snapshot file limit exceeded")
+                }
+                val declaredSize = if (sizeIndex >= 0) cursor.getLong(sizeIndex) else -1L
+                if (declaredSize > 0 && state.bytes + declaredSize > MAX_SNAPSHOT_BYTES) {
+                    throw IllegalStateException("Snapshot size limit exceeded")
+                }
+                copyDocument(treeUri, documentId, File(target, name), state)
+            }
+        }
+    }
+
+    private fun copyDocument(treeUri: Uri, documentId: String, target: File, state: CopyState) {
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        val descriptor = activity.contentResolver.openFileDescriptor(documentUri, "r") ?: return
+        descriptor.use { parcel ->
+            FileInputStream(parcel.fileDescriptor).use { input ->
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) {
+                            break
+                        }
+                        state.bytes += read
+                        if (state.bytes > MAX_SNAPSHOT_BYTES) {
+                            throw IllegalStateException("Snapshot size limit exceeded")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun safeName(name: String): Boolean {
+        if (name.startsWith(".") || name == "." || name == "..") {
+            return false
+        }
+        if (name.contains('/') || name.contains('\\') || name.contains('\u0000')) {
+            return false
+        }
+        return name.none { it.isISOControl() }
+    }
+}

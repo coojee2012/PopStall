@@ -1,12 +1,13 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { localizeBackendText, t } from "../i18n";
 import type { PathTrustValue } from "../types/ipc";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function errorText(error: unknown): string {
+export function errorMessage(error: unknown): string {
   if (typeof error === "string") {
     return error;
   }
@@ -14,6 +15,10 @@ export function errorText(error: unknown): string {
     return error.message;
   }
   return "操作没有完成";
+}
+
+export function errorText(error: unknown): string {
+  return localizeBackendText(errorMessage(error));
 }
 
 export type RoutePathKind = "direct" | "relay" | "helper" | "unknown";
@@ -64,21 +69,21 @@ export function routeStatusNote(input: RouteStatusInput): RouteStatusNote {
           : "unknown";
   const label =
     kind === "helper"
-      ? "互助转发（不可信但可用）"
+      ? t("互助转发（不可信但可用）")
       : kind === "relay"
-        ? "公共中继"
+        ? t("公共中继")
         : kind === "direct"
-          ? "直连"
-          : input.pathLabel?.trim() || "路径待确认";
+          ? t("直连")
+          : localizeBackendText(input.pathLabel?.trim() ?? "") || t("路径待确认");
   const warnings: string[] = [];
   if (input.digestVerified === false) {
-    warnings.push("摘要未确认");
+    warnings.push(t("摘要未确认"));
   }
   if (input.degraded) {
-    warnings.push("网络降级");
+    warnings.push(t("网络降级"));
   }
   if (input.retryCount > 0) {
-    warnings.push(`已重试 ${input.retryCount} 次`);
+    warnings.push(t("已重试 {n} 次", { n: input.retryCount }));
   }
   return { kind, label, warnings };
 }

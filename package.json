@@ -15,6 +15,10 @@
     "tauri": "tauri",
     "package": "tauri build",
     "package:windows": "tauri build --bundles nsis",
+    "android:init": "tauri android init && python3 scripts/android-post-init.py",
+    "android:post-init": "python3 scripts/android-post-init.py",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build",
     "doctor": "npx react-doctor@latest"
   },
   "dependencies": {

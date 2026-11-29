@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { isTauri } from "@tauri-apps/api/core";
 import * as api from "../lib/api";
-import { errorText } from "../lib/utils";
+import { errorMessage } from "../lib/utils";
 import type { TalkLine } from "../types/ipc";
 
 type TalkState = {
@@ -23,7 +23,7 @@ export const useTalkStore = create<TalkState>((set) => ({
       set({ lines: snapshot.lines, ready: true });
       return true;
     } catch (error) {
-      set({ problem: errorText(error) });
+      set({ problem: errorMessage(error) });
       return false;
     }
   },
@@ -48,7 +48,7 @@ export function startTalk() {
       }
     } catch (error) {
       if (!stop && current === generation) {
-        useTalkStore.setState({ problem: errorText(error) });
+        useTalkStore.setState({ problem: errorMessage(error) });
       }
     }
     if (!stop && current === generation) {

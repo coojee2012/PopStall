@@ -1,7 +1,8 @@
 import { create } from "zustand";
+
 import * as api from "../lib/api";
 import { rememberVisit } from "../lib/memory";
-import { errorText } from "../lib/utils";
+import { errorMessage } from "../lib/utils";
 import type { HostInfo, ScanReport, StageInfo, StallChoice, ThemeId } from "../types/ipc";
 
 const themeOrder: ThemeId[] = ["image", "music", "video", "novel", "document"];
@@ -16,6 +17,8 @@ function preferredChoice(scan: ScanReport): StallChoice | null {
 
 type SessionState = {
   folder: string | null;
+  folderLabel: string | null;
+  folderSnapshot: boolean;
   scan: ScanReport | null;
   scanning: boolean;
   choice: StallChoice | null;
@@ -49,6 +52,8 @@ type SessionState = {
 
 export const useSession = create<SessionState>((set, get) => ({
   folder: null,
+  folderLabel: null,
+  folderSnapshot: false,
   scan: null,
   scanning: false,
   choice: null,
@@ -66,15 +71,15 @@ export const useSession = create<SessionState>((set, get) => ({
   async chooseFolder() {
     set({ error: null });
     try {
-      const folder = await api.pickFolder();
-      if (!folder) {
+      const picked = await api.pickFolder();
+      if (!picked) {
         return;
       }
-      set({ folder, scanning: true, scan: null, choice: null });
-      const scan = await api.scanFolder(folder);
+      set({ folder: picked.path, folderLabel: picked.label, folderSnapshot: picked.snapshot, scanning: true, scan: null, choice: null });
+      const scan = await api.scanFolder(picked.path, picked.label);
       set({ scan, scanning: false, choice: preferredChoice(scan) });
     } catch (error) {
-      set({ error: errorText(error), scanning: false });
+      set({ error: errorMessage(error), scanning: false });
     }
   },
 
@@ -95,7 +100,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   async startHost() {
-    const { folder, choice, port, blurb, password } = get();
+    const { folder, folderLabel, choice, port, blurb, password } = get();
     if (!choice) {
       set({ error: "先选一种开张方式" });
       return;
@@ -111,7 +116,7 @@ export const useSession = create<SessionState>((set, get) => ({
         const host = await api.startHost({ mode: "app", port: parsed, blurb, password });
         set({ host, openedAt: Date.now() });
       } catch (error) {
-        set({ error: errorText(error) });
+        set({ error: errorMessage(error) });
       } finally {
         set({ hostBusy: false });
       }
@@ -123,10 +128,10 @@ export const useSession = create<SessionState>((set, get) => ({
     }
     set({ hostBusy: true, error: null });
     try {
-      const host = await api.startHost({ mode: choice, root: folder, blurb, password });
+      const host = await api.startHost({ mode: choice, root: folder, label: folderLabel ?? undefined, blurb, password });
       set({ host, openedAt: Date.now() });
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
     } finally {
       set({ hostBusy: false });
     }
@@ -142,7 +147,7 @@ export const useSession = create<SessionState>((set, get) => ({
       await api.stopHost();
       set({ host: null, openedAt: null });
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
     } finally {
       set({ hostBusy: false });
     }
@@ -159,7 +164,7 @@ export const useSession = create<SessionState>((set, get) => ({
       const stage = await api.openPreview(host.localUrl, host.modeLabel);
       set({ stage });
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
     } finally {
       set({ guestBusy: false });
     }
@@ -180,7 +185,7 @@ export const useSession = create<SessionState>((set, get) => ({
       set({ stage, lastSeenId: stage.endpointId ?? null });
       return true;
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
       return false;
     } finally {
       set({ guestBusy: false });
@@ -195,7 +200,7 @@ export const useSession = create<SessionState>((set, get) => ({
       set({ stage, lastSeenId: endpointId });
       return true;
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
       return false;
     } finally {
       set({ guestBusy: false });
@@ -226,7 +231,7 @@ export const useSession = create<SessionState>((set, get) => ({
       await api.closeStage();
       set({ stage: null });
     } catch (error) {
-      set({ error: errorText(error) });
+      set({ error: errorMessage(error) });
     } finally {
       set({ guestBusy: false });
     }

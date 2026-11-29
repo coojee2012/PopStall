@@ -28,12 +28,21 @@ pub struct HostInfo {
 }
 
 #[tauri::command]
-pub async fn scan_folder(root: String) -> Result<crate::server::ScanReport, String> {
+pub async fn scan_folder(
+    root: String,
+    label: Option<String>,
+) -> Result<crate::server::ScanReport, String> {
     let path = PathBuf::from(root);
-    tokio::task::spawn_blocking(move || classify_folder(&path).map(|shelf| shelf.report))
-        .await
-        .map_err(|err| err.to_string())?
-        .map_err(|err| err.to_string())
+    tokio::task::spawn_blocking(move || {
+        let mut shelf = classify_folder(&path)?;
+        if let Some(label) = clean_label(label) {
+            shelf.report.folder_name = label;
+        }
+        Ok::<_, anyhow::Error>(shelf.report)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+    .map_err(|err| err.to_string())
 }
 
 #[tauri::command]
@@ -41,6 +50,7 @@ pub async fn start_host(
     state: State<'_, AppState>,
     mode: String,
     root: Option<String>,
+    label: Option<String>,
     port: Option<u16>,
     blurb: Option<String>,
     password: Option<String>,
@@ -49,6 +59,7 @@ pub async fn start_host(
         &state,
         mode,
         root,
+        label,
         port,
         blurb.unwrap_or_default(),
         password.unwrap_or_default(),
@@ -413,6 +424,7 @@ async fn start_host_inner(
     state: &AppState,
     mode: String,
     root: Option<String>,
+    label: Option<String>,
     port: Option<u16>,
     blurb: String,
     password: String,
@@ -422,7 +434,10 @@ async fn start_host_inner(
     stop_locked(state).await?;
     let password = normalize_password(&password)?;
     let node = state.node().await?;
-    let site = StaticHost::open(spec).await?;
+    let mut site = StaticHost::open(spec).await?;
+    if let Some(label) = clean_label(label) {
+        site.root_label = label;
+    }
     node.set_integrity(site.integrity_handle()).await;
     node.set_host(HostTarget {
         router: site.router.clone(),
@@ -494,6 +509,19 @@ fn require_dir(root: Option<String>) -> anyhow::Result<PathBuf> {
         anyhow::bail!("这个路径不是文件夹");
     }
     Ok(path)
+}
+
+fn clean_label(raw: Option<String>) -> Option<String> {
+    let label = raw?.trim().to_string();
+    if label.is_empty()
+        || label.chars().count() > 120
+        || label
+            .chars()
+            .any(|char| char.is_control() || char == '/' || char == '\\')
+    {
+        return None;
+    }
+    Some(label)
 }
 
 async fn ensure_port_open(port: u16) -> anyhow::Result<()> {
@@ -753,4 +781,27 @@ fn loopback_port(raw: &str) -> anyhow::Result<u16> {
     }
     url.port()
         .ok_or_else(|| anyhow::anyhow!("预览地址没有端口"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_label;
+
+    #[test]
+    fn clean_label_keeps_trimmed_display_name() {
+        assert_eq!(
+            clean_label(Some("  我的照片  ".into())).as_deref(),
+            Some("我的照片")
+        );
+    }
+
+    #[test]
+    fn clean_label_rejects_unsafe_names() {
+        assert_eq!(clean_label(None), None);
+        assert_eq!(clean_label(Some("   ".into())), None);
+        assert_eq!(clean_label(Some("../photos".into())), None);
+        assert_eq!(clean_label(Some("a\\b".into())), None);
+        assert_eq!(clean_label(Some("a\n b".into())), None);
+        assert_eq!(clean_label(Some("x".repeat(121))), None);
+    }
 }

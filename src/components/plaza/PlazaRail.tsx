@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { BookOpen, FileText, Film, Headphones, Globe } from "lucide-react";
 import type { StallKind } from "../../lib/plaza";
 import { kindFilters, kindMeta } from "../../lib/plaza";
@@ -17,26 +18,26 @@ export function PlazaRail({
   return (
     <aside className="hidden w-[15.5rem] shrink-0 flex-col gap-4 xl:flex 2xl:w-[17rem]">
       <section className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
-        <p className="text-[11px] font-medium tracking-wide text-ember">快速开摊</p>
+        <p className="text-[11px] font-medium tracking-wide text-ember">{t("快速开摊")}</p>
         <p className="mt-1 text-[13px] leading-5 text-muted">
-          顶栏右侧是唯一主入口。选文件夹或映射端口，分享码发出去就能串门。
+          {t("顶栏右侧是唯一主入口。选文件夹或映射端口，分享码发出去就能串门。")}
         </p>
         <button
           type="button"
           onClick={() => onOpenStall?.()}
           className="mt-3 text-[12px] font-medium text-ink underline-offset-2 hover:underline"
         >
-          去顶栏开摊 →
+          {t("去顶栏开摊 →")}
         </button>
       </section>
 
       <section className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
-        <p className="text-[11px] font-medium tracking-wide text-muted">热门类型</p>
+        <p className="text-[11px] font-medium tracking-wide text-muted">{t("热门类型")}</p>
         <ul className="mt-2 flex flex-col gap-1">
           {HOT.map((id) => {
             const meta = kindMeta(id);
             const Icon = meta.Icon;
-            const label = kindFilters.find((row) => row.id === id)?.label ?? meta.label;
+            const label = kindFilters().find((row) => row.id === id)?.label ?? meta.label;
             return (
               <li key={id}>
                 <button
@@ -57,7 +58,7 @@ export function PlazaRail({
 
       {trail.length > 0 ? (
         <section className="rounded-2xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
-          <p className="text-[11px] font-medium tracking-wide text-muted">最近足迹</p>
+          <p className="text-[11px] font-medium tracking-wide text-muted">{t("最近足迹")}</p>
           <ul className="mt-2 flex flex-col gap-1">
             {trail.slice(0, 5).map((row) => (
               <li key={row.id}>
@@ -72,7 +73,7 @@ export function PlazaRail({
                       : "cursor-default text-soft",
                   )}
                 >
-                  {row.title}
+                  {localizeBackendText(row.title)}
                 </button>
               </li>
             ))}
@@ -82,23 +83,23 @@ export function PlazaRail({
 
       <p className="px-1 text-[11px] leading-5 text-soft">
         <span className="inline-flex items-center gap-1">
-          <Headphones className="size-3" /> 乐
+          <Headphones className="size-3" /> {t("乐")}
         </span>
         {" · "}
         <span className="inline-flex items-center gap-1">
-          <Film className="size-3" /> 影
+          <Film className="size-3" /> {t("影")}
         </span>
         {" · "}
         <span className="inline-flex items-center gap-1">
-          <BookOpen className="size-3" /> 书
+          <BookOpen className="size-3" /> {t("书")}
         </span>
         {" · "}
         <span className="inline-flex items-center gap-1">
-          <FileText className="size-3" /> 档
+          <FileText className="size-3" /> {t("档")}
         </span>
         {" · "}
         <span className="inline-flex items-center gap-1">
-          <Globe className="size-3" /> 站
+          <Globe className="size-3" /> {t("站")}
         </span>
       </p>
     </aside>

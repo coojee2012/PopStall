@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { routeStatusNote } from "../../lib/utils";
 import { useRouteStore, refreshHelpers, switchHelper } from "../../stores/route";
 import { useSession } from "../../stores/session";
@@ -50,18 +51,19 @@ export function RouteBanner() {
         <>
           <p className="font-medium">{status.label}</p>
           <p className="opacity-90">
-            {pathLabel ?? "直连帮手在转发"}。正文在访客和摊主之间端到端加密，帮手只看得到必要的路由元数据。
-            列表里不含 n0 公共中继。
+            {pathLabel ? localizeBackendText(pathLabel) : t("直连帮手在转发")}。{t("正文在访客和摊主之间端到端加密，帮手只看得到必要的路由元数据。")}
+            {t("列表里不含 n0 公共中继。")}
           </p>
         </>
       ) : (
         <>
-          <p className="font-medium">直连没有打通，现在走{status.label}</p>
+          <p className="font-medium">{t("直连没有打通，现在走{label}", { label: status.label })}</p>
           <p className="opacity-90">
-            当前路径：{pathLabel ?? status.label}。公共中继常被限速，影音可能偏慢。
+            {t("当前路径：{path}。公共中继常被限速，影音可能偏慢。", { path: pathLabel ? localizeBackendText(pathLabel) : status.label })}
+            {" "}
             {helperOffers > 0
-              ? " 下方是可用的互助帮手。"
-              : " 有第三方打开「我来当中继」时会出现在这里。"}
+              ? t("下方是可用的互助帮手。")
+              : t("有第三方打开「我来当中继」时会出现在这里。")}
           </p>
         </>
       )}
@@ -78,9 +80,9 @@ export function RouteBanner() {
               disabled={probing || switching}
               onClick={() => void refreshHelpers(guestId)}
             >
-              {probing ? "正在测延迟" : "刷新帮手"}
+              {probing ? t("正在测延迟") : t("刷新帮手")}
             </Button>
-            {switching ? <span className="text-xs">正在改走互助中继…</span> : null}
+            {switching ? <span className="text-xs">{t("正在改走互助中继…")}</span> : null}
           </div>
           <ul className="space-y-1.5">
             {helpers.map((item) => (
@@ -88,9 +90,11 @@ export function RouteBanner() {
                 <div className="min-w-0">
                   <p className="font-mono text-xs">{shortId(item.endpointId)}</p>
                   <p className="text-xs text-muted">
-                    {item.note}
+                    {localizeBackendText(item.note)}
                     {item.rttMs != null ? ` · ${item.rttMs} ms` : ""}
-                    {` · 限速 ${(item.limitBps / (1024 * 1024)).toFixed(item.limitBps % (1024 * 1024) === 0 ? 0 : 1)} MB/s`}
+                    {t(" · 限速 {n} MB/s", {
+                      n: (item.limitBps / (1024 * 1024)).toFixed(item.limitBps % (1024 * 1024) === 0 ? 0 : 1),
+                    })}
                   </p>
                 </div>
                 <Button
@@ -99,15 +103,15 @@ export function RouteBanner() {
                   disabled={!item.usable || switching}
                   onClick={() => void switchHelper(item.endpointId)}
                 >
-                  {item.usable ? "用这个" : "不可用"}
+                  {item.usable ? t("用这个") : t("不可用")}
                 </Button>
               </li>
             ))}
           </ul>
           {helpers.length === 0 && !probing ? (
-            <p className="text-xs text-muted">还没有测到帮手。点刷新，或等对方打开互助中继。</p>
+            <p className="text-xs text-muted">{t("还没有测到帮手。点刷新，或等对方打开互助中继。")}</p>
           ) : null}
-          {probeError ? <p className="text-xs text-ember-dark">{probeError}</p> : null}
+          {probeError ? <p className="text-xs text-ember-dark">{localizeBackendText(probeError)}</p> : null}
         </div>
       ) : null}
     </div>

@@ -1,9 +1,10 @@
+import { localize, t } from "../../i18n";
 import { ChevronDown, Copy, Radio } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { traffic } from "../../lib/api";
 import { useRouteStore } from "../../stores/route";
 import { useSession } from "../../stores/session";
-import { cn, errorText, routeStatusNote } from "../../lib/utils";
+import { cn, errorMessage, routeStatusNote } from "../../lib/utils";
 import { toast } from "../ui/toast";
 
 export function StatusCapsule() {
@@ -89,7 +90,7 @@ export function StatusCapsule() {
       toast("分享码已复制");
       setOpen(false);
     } catch (error) {
-      toast(errorText(error), "warn");
+      toast(errorMessage(error), "warn");
     }
   }
 
@@ -109,13 +110,13 @@ export function StatusCapsule() {
             live ? "live-dot bg-pine" : "bg-soft",
           )}
         />
-        <span className="text-[12px] font-medium text-ink">{live ? "营业中" : "未开摊"}</span>
+        <span className="text-[12px] font-medium text-ink">{live ? t("营业中") : t("未开摊")}</span>
         {showCapsuleWarnings ? (
           <span
             className="rounded-full bg-clay px-1.5 py-0.5 text-[10px] font-medium text-ember-dark"
             title={status.warnings.join(" · ")}
           >
-            需检查
+            {t("需检查")}
           </span>
         ) : null}
         <span className="hidden h-3 w-px bg-line sm:block" />
@@ -132,8 +133,8 @@ export function StatusCapsule() {
           <div className="flex items-start gap-2 px-1">
             <Radio className="mt-0.5 size-4 text-muted" />
             <div className="min-w-0">
-              <p className="text-[13px] font-medium text-ink">{live ? host?.modeLabel : "还没摆摊"}</p>
-              <p className="mt-0.5 text-[12px] text-muted">路径 · {status.label}</p>
+              <p className="text-[13px] font-medium text-ink">{live ? localize(host?.modeLabel ?? "") : t("还没摆摊")}</p>
+              <p className="mt-0.5 text-[12px] text-muted">{t("路径 · {label}", { label: status.label })}</p>
               {showCapsuleWarnings ? (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {status.warnings.map((warning) => (
@@ -150,11 +151,11 @@ export function StatusCapsule() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-sidebar px-3 py-2.5">
             <div>
-              <p className="text-[11px] text-soft">上传</p>
+              <p className="text-[11px] text-soft">{t("上传")}</p>
               <p className="mt-0.5 font-mono text-[13px] tabular-nums text-ink">{formatRate(rates.up)}</p>
             </div>
             <div>
-              <p className="text-[11px] text-soft">下载</p>
+              <p className="text-[11px] text-soft">{t("下载")}</p>
               <p className="mt-0.5 font-mono text-[13px] tabular-nums text-ink">{formatRate(rates.down)}</p>
             </div>
           </div>
@@ -165,10 +166,10 @@ export function StatusCapsule() {
               className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-[12px] font-medium text-ink hover:bg-sidebar"
             >
               <Copy className="size-3.5" />
-              复制分享码
+              {t("复制分享码")}
             </button>
           ) : (
-            <p className="mt-2 px-1 text-[12px] leading-5 text-muted">开摊后这里会出现分享码与实时速率。</p>
+            <p className="mt-2 px-1 text-[12px] leading-5 text-muted">{t("开摊后这里会出现分享码与实时速率。")}</p>
           )}
         </div>
       ) : null}

@@ -1,6 +1,15 @@
+import { getLocale, t, type Locale } from "../i18n";
 import type { PlazaStall } from "../types/ipc";
 
-const featured: PlazaStall[] = [
+type PreviewSeed = {
+  endpointId: string;
+  title: string;
+  label: string;
+  blurb: string;
+  locked: boolean;
+};
+
+const featured: PreviewSeed[] = [
   {
     endpointId: "preview-0",
     title: "南窗唱片",
@@ -59,7 +68,24 @@ const featured: PlazaStall[] = [
   },
 ];
 
-const names = ["南窗", "慢船", "候车室", "港口", "纸上的海", "邻座", "黑白暗房", "午后乐谱", "旅途", "关门以后", "雨声", "旧城", "二楼", "木桌", "阳台", "未命名"];
+const names = [
+  "南窗",
+  "慢船",
+  "候车室",
+  "港口",
+  "纸上的海",
+  "邻座",
+  "黑白暗房",
+  "午后乐谱",
+  "旅途",
+  "关门以后",
+  "雨声",
+  "旧城",
+  "二楼",
+  "木桌",
+  "阳台",
+  "未命名",
+];
 const places = ["东口", "夜场", "窗边", "码头", "旧址", "周日", "二店", "廊下"];
 const labels = ["音乐展厅", "图片展厅", "视频展厅", "小说展厅", "文档展厅", "原样网站", "本地应用 :3000"];
 const lines = [
@@ -73,25 +99,36 @@ const lines = [
   "本机上的页面，转出来看看",
 ];
 
-let cache: PlazaStall[] | null = null;
+let cache: { locale: Locale; rows: PlazaStall[] } | null = null;
+
+function translate(seed: PreviewSeed): PlazaStall {
+  return {
+    endpointId: seed.endpointId,
+    title: t(seed.title),
+    label: t(seed.label),
+    blurb: t(seed.blurb),
+    locked: seed.locked,
+  };
+}
 
 export function previewStalls(): PlazaStall[] {
-  if (cache) {
-    return cache;
+  const locale = getLocale();
+  if (cache && cache.locale === locale) {
+    return cache.rows;
   }
-  const stalls = [...featured];
+  const stalls = featured.map(translate);
   for (let index = featured.length; index < 1000; index += 1) {
-    const name = names[index % names.length];
-    const place = places[index % places.length];
+    const name = t(names[index % names.length]);
+    const place = t(places[index % places.length]);
     const branch = Math.floor(index / names.length) + 1;
     stalls.push({
       endpointId: `preview-${index}`,
       title: branch === 1 ? `${name}·${place}` : `${name}·${place} ${branch}`,
-      label: labels[index % labels.length],
-      blurb: lines[index % lines.length],
+      label: t(labels[index % labels.length]),
+      blurb: t(lines[index % lines.length]),
       locked: index % 17 === 0,
     });
   }
-  cache = stalls;
+  cache = { locale, rows: stalls };
   return stalls;
 }

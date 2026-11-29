@@ -1,4 +1,5 @@
 mod commands;
+mod mobile;
 mod netdebug;
 mod p2p;
 mod proxy;
@@ -23,13 +24,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(mobile::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             crate::netdebug::init(&dir);
             app.manage(AppState::new(dir));
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.maximize();
+            #[cfg(not(target_os = "android"))]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.maximize();
+                }
             }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -41,6 +47,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            mobile::app_platform,
+            mobile::pick_saf_folder,
             commands::scan_folder,
             commands::start_host,
             commands::stop_host,

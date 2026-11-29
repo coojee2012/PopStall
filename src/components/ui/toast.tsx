@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
+import { localizeBackendText } from "../../i18n";
 import { cn } from "../../lib/utils";
 
 type ToastItem = {
@@ -56,7 +57,7 @@ export function ToastHost() {
               : "border-ember/20 bg-clay text-ember-dark",
           )}
         >
-          {item.message}
+          {localizeBackendText(item.message)}
         </button>
       ))}
     </div>

@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlazaStore } from "../../stores/plaza";
@@ -35,7 +36,13 @@ export function TalkRoom() {
   const composing = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const lines = desktop || !import.meta.env.DEV ? live : samples;
+  const lines = desktop || !import.meta.env.DEV
+    ? live
+    : samples.map((line) => ({
+        ...line,
+        name: localizeBackendText(line.name),
+        text: localizeBackendText(line.text),
+      }));
   const stallById = useMemo(() => new Map(stalls.map((stall) => [stall.endpointId, stall])), [stalls]);
   const spokenNames = useMemo(() => {
     const names = new Map<string, string>();
@@ -93,8 +100,8 @@ export function TalkRoom() {
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-3">
         <div>
-          <h2 className="font-serif text-3xl font-medium tracking-tight">夜谈</h2>
-          <p className="mt-1 max-w-xl text-sm leading-6 text-muted">用你自己的名字说话。对方还开着摊的话，名字底下有一扇门。</p>
+          <h2 className="font-serif text-3xl font-medium tracking-tight">{t("夜谈")}</h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-muted">{t("用你自己的名字说话。对方还开着摊的话，名字底下有一扇门。")}</p>
         </div>
         <NameSeat nick={nick} onSave={rememberNick} />
       </header>
@@ -109,8 +116,8 @@ export function TalkRoom() {
         {lines.length === 0 ? (
           <div className="grid flex-1 place-items-center text-center">
             <div>
-              <p className="font-serif text-2xl">{nick ? "还没有人说话" : "先起个名字"}</p>
-              <p className="mt-2 text-sm leading-6 text-muted">{nick ? "说一句，在线的人就能接着看见。" : "名字会跟着你的话走。摊名不再当作称呼。"}</p>
+              <p className="font-serif text-2xl">{nick ? t("还没有人说话") : t("先起个名字")}</p>
+              <p className="mt-2 text-sm leading-6 text-muted">{nick ? t("说一句，在线的人就能接着看见。") : t("名字会跟着你的话走。摊名不再当作称呼。")}</p>
             </div>
           </div>
         ) : (
@@ -119,7 +126,7 @@ export function TalkRoom() {
               const previous = lines[index - 1];
               const showName = !previous || previous.senderId !== line.senderId || previous.mine !== line.mine;
               const spoken = line.mine ? nick || spokenNames.get(line.senderId) || "" : spokenNames.get(line.senderId) || line.name;
-              const label = spoken || (line.mine ? "我" : shortId(line.senderId));
+              const label = spoken || (line.mine ? t("我") : shortId(line.senderId));
               const stall = line.mine ? undefined : (stallById.get(line.senderId) ?? previewStall(line.senderId));
               return (
                 <article key={line.id} className={cn("flex gap-2", line.mine ? "justify-end" : "justify-start")}>
@@ -130,7 +137,7 @@ export function TalkRoom() {
                         <span>{label}</span>
                         {stall ? (
                           <button type="button" className="text-pine hover:underline" onClick={() => enterStall(stall)}>
-                            在摆 {stall.title}
+                            {t("在摆 {title}", { title: localizeBackendText(stall.title) })}
                           </button>
                         ) : null}
                       </p>
@@ -163,8 +170,8 @@ export function TalkRoom() {
             value={draft}
             maxLength={200}
             disabled={!desktop || sending}
-            placeholder={desktop ? (nick ? `以${nick}的身份说一句` : "说一句") : "在闪摊窗口里才能说话"}
-            aria-label="说一句"
+            placeholder={desktop ? (nick ? t("以{nick}的身份说一句", { nick }) : t("说一句")) : t("在闪摊窗口里才能说话")}
+            aria-label={t("说一句")}
             onChange={(event) => setDraft(Array.from(event.target.value).slice(0, 200).join(""))}
             onCompositionStart={() => {
               composing.current = true;
@@ -181,10 +188,10 @@ export function TalkRoom() {
             className="min-w-0 flex-1 rounded-full border border-line bg-card px-4 py-2.5 text-sm outline-none focus:border-ember disabled:opacity-60"
           />
           <Button type="submit" disabled={!desktop || sending || draft.trim().length === 0}>
-            {sending ? "送出" : "发送"}
+            {sending ? t("送出") : t("发送")}
           </Button>
         </div>
-        {problem ? <p className="mx-auto mt-2 w-full max-w-2xl text-xs text-ember-dark">{problem}</p> : null}
+        {problem ? <p className="mx-auto mt-2 w-full max-w-2xl text-xs text-ember-dark">{localizeBackendText(problem)}</p> : null}
       </form>
       {ask ? (
         <div className="fixed inset-0 z-30 flex items-start justify-center bg-ink/30 px-4 pt-[14vh]" onMouseDown={() => setAsk(null)}>
@@ -212,8 +219,8 @@ export function TalkRoom() {
               });
             }}
           >
-            <h2 className="font-serif text-2xl">进入{ask.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">这间摊要密码。名字还是刚才说话的那个人。</p>
+            <h2 className="font-serif text-2xl">{t("进入{title}", { title: localizeBackendText(ask.title) })}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">{t("这间摊要密码。名字还是刚才说话的那个人。")}</p>
             <input
               type="password"
               value={pass}
@@ -223,13 +230,13 @@ export function TalkRoom() {
               onChange={(event) => setPass(event.target.value)}
               className="mt-4 w-full rounded-full border border-line bg-paper px-4 py-2 text-sm outline-none focus:border-ember"
             />
-            {passError ? <p className="mt-3 text-sm text-ember-dark">{passError}</p> : null}
+            {passError ? <p className="mt-3 text-sm text-ember-dark">{localizeBackendText(passError)}</p> : null}
             <div className="mt-4 flex gap-3">
               <Button type="submit" disabled={busy || pass.trim().length === 0}>
-                {busy ? "正在确认" : "进去"}
+                {busy ? t("正在确认") : t("进去")}
               </Button>
               <Button variant="quiet" type="button" onClick={() => setAsk(null)}>
-                取消
+                {t("取消")}
               </Button>
             </div>
           </form>
@@ -268,8 +275,8 @@ function NameSeat({ nick, onSave }: { nick: string; onSave: (value: string) => s
           value={draft}
           autoFocus
           maxLength={NAME_LIMIT}
-          aria-label="你的名字"
-          placeholder="怎么称呼你"
+          aria-label={t("你的名字")}
+          placeholder={t("怎么称呼你")}
           onChange={(event) => setDraft(Array.from(event.target.value).slice(0, NAME_LIMIT).join(""))}
           onCompositionStart={() => {
             composing.current = true;
@@ -290,7 +297,7 @@ function NameSeat({ nick, onSave }: { nick: string; onSave: (value: string) => s
           className="w-36 rounded-full border border-line bg-card px-3 py-1.5 text-sm outline-none focus:border-ember"
         />
         <Button type="submit" className="px-3 py-1.5">
-          用这个
+          {t("用这个")}
         </Button>
       </form>
     );
@@ -302,17 +309,17 @@ function NameSeat({ nick, onSave }: { nick: string; onSave: (value: string) => s
       onClick={() => setEditing(true)}
       className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-card py-1 pr-3 pl-1 text-left disabled:opacity-60"
     >
-      <Face name={nick || "名"} seed={nick || "seat"} />
+      <Face name={nick || t("名")} seed={nick || "seat"} />
       <span>
-        <span className="block text-sm">{nick || "起个名字"}</span>
-        <span className="block text-[11px] text-muted">{nick ? "改名字" : "最多 12 个字"}</span>
+        <span className="block text-sm">{nick || t("起个名字")}</span>
+        <span className="block text-[11px] text-muted">{nick ? t("改名字") : t("最多 12 个字")}</span>
       </span>
     </button>
   );
 }
 
 function Face({ name, seed }: { name: string; seed: string }) {
-  const letter = Array.from(name)[0] || "谈";
+  const letter = Array.from(name)[0] || t("谈");
   let hash = 0;
   for (const char of seed) {
     hash = (hash + char.charCodeAt(0)) % washes.length;
@@ -324,7 +331,7 @@ function previewStall(senderId: string): PlazaStall | undefined {
   if (isTauri() || !import.meta.env.DEV || senderId !== "preview-south") {
     return undefined;
   }
-  return { endpointId: senderId, title: "南窗唱片", label: "音乐展厅", blurb: "", locked: false };
+  return { endpointId: senderId, title: t("南窗唱片"), label: t("音乐展厅"), blurb: "", locked: false };
 }
 
 function loadNick() {

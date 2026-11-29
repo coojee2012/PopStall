@@ -1,7 +1,8 @@
+import { localizeBackendText, t } from "../../i18n";
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import * as api from "../../lib/api";
-import { errorText } from "../../lib/utils";
+import { errorMessage } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 
@@ -101,7 +102,7 @@ export function HelperRelayCard() {
         try {
           port = parseListenPort(pref.listenPort);
         } catch (error) {
-          setProblem(errorText(error));
+          setProblem(errorMessage(error));
           port = null;
         }
         const status = await api.helperSet(pref.enabled, pref.limitBps, port);
@@ -121,7 +122,7 @@ export function HelperRelayCard() {
       } catch (error) {
         setEnabled(false);
         savePref({ enabled: false, limitBps: pref.limitBps, listenPort: pref.listenPort });
-        setProblem(errorText(error));
+        setProblem(errorMessage(error));
         try {
           const status = await api.helperStatus();
           syncStatus(status);
@@ -166,7 +167,7 @@ export function HelperRelayCard() {
     try {
       port = parseListenPort(nextPortRaw);
     } catch (error) {
-      setProblem(errorText(error));
+      setProblem(errorMessage(error));
       setBusy(false);
       return;
     }
@@ -188,7 +189,7 @@ export function HelperRelayCard() {
       });
       setAsk(false);
     } catch (error) {
-      setProblem(errorText(error));
+      setProblem(errorMessage(error));
       savePref({
         enabled: false,
         limitBps: nextLimit,
@@ -210,9 +211,9 @@ export function HelperRelayCard() {
       <Card className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="font-serif text-2xl font-medium tracking-tight">我来当中继</h3>
+            <h3 className="font-serif text-2xl font-medium tracking-tight">{t("我来当中继")}</h3>
             <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-              打开后，别人卡在慢公共中继时，可以把密文流量经你转发。默认限速 1 MB/s。若路由器做了 UDP 端口转发，在下方填同一端口；改端口后需重启闪摊才会真正监听。
+              {t("打开后，别人卡在慢公共中继时，可以把密文流量经你转发。默认限速 1 MB/s。若路由器做了 UDP 端口转发，在下方填同一端口；改端口后需重启闪摊才会真正监听。")}
             </p>
           </div>
           <button
@@ -236,12 +237,12 @@ export function HelperRelayCard() {
         </div>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted">固定 UDP 端口（可选，例如 35175）</span>
+          <span className="text-xs text-muted">{t("固定 UDP 端口（可选，例如 35175）")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               inputMode="numeric"
-              placeholder="留空则随机"
+              placeholder={t("留空则随机")}
               value={listenPort}
               disabled={busy || enabled}
               onChange={(event) => setListenPort(event.target.value)}
@@ -253,17 +254,17 @@ export function HelperRelayCard() {
               disabled={busy || enabled}
               onClick={() => void apply(false, limitBps, listenPort)}
             >
-              仅保存端口
+              {t("仅保存端口")}
             </Button>
           </div>
-          {portNote ? <p className="text-xs leading-5 text-muted">{portNote}</p> : null}
+          {portNote ? <p className="text-xs leading-5 text-muted">{localizeBackendText(portNote)}</p> : null}
           {boundPorts.length > 0 ? (
-            <p className="font-mono text-[11px] text-muted">当前监听：{boundPorts.join(" / ")}</p>
+            <p className="font-mono text-[11px] text-muted">{t("当前监听：{ports}", { ports: boundPorts.join(" / ") })}</p>
           ) : null}
         </label>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted">限速</span>
+          <span className="text-xs text-muted">{t("限速")}</span>
           {limits.map((item) => (
             <button
               key={item.value}
@@ -281,37 +282,40 @@ export function HelperRelayCard() {
 
         {enabled ? (
           <p className="text-xs leading-5 text-pine">
-            正在当互助中继 · 限速 {(limitBps / (1024 * 1024)).toFixed(limitBps % (1024 * 1024) === 0 ? 0 : 1)} MB/s
-            {active > 0 ? ` · 转发中 ${active} 路` : ""}
+            {t("正在当互助中继 · 限速 {n} MB/s", {
+              n: (limitBps / (1024 * 1024)).toFixed(limitBps % (1024 * 1024) === 0 ? 0 : 1),
+            })}
+            {active > 0 ? t(" · 转发中 {n} 路", { n: active }) : ""}
           </p>
         ) : (
-          <p className={`text-xs leading-5 ${capable ? "text-pine" : "text-muted"}`}>{reachNote}</p>
+          <p className={`text-xs leading-5 ${capable ? "text-pine" : "text-muted"}`}>{localizeBackendText(reachNote)}</p>
         )}
-        {problem ? <p className="text-xs text-ember-dark">{problem}</p> : null}
-        {!desktop ? <p className="text-xs text-muted">浏览器里只是预览。真正转发要在闪摊窗口里打开。</p> : null}
+        {problem ? <p className="text-xs text-ember-dark">{localizeBackendText(problem)}</p> : null}
+        {!desktop ? <p className="text-xs text-muted">{t("浏览器里只是预览。真正转发要在闪摊窗口里打开。")}</p> : null}
       </Card>
 
       {ask ? (
         <div className="fixed inset-0 z-40 grid place-items-center bg-ink/40 px-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-[1.4rem] border border-line bg-card p-5 shadow-lg">
-            <h4 className="font-serif text-2xl">确认当互助中继？</h4>
+            <h4 className="font-serif text-2xl">{t("确认当互助中继？")}</h4>
             <p className="mt-3 text-sm leading-6 text-muted">
-              别人的流量会占用你的上行。内容仍是加密的，你看不到文件。默认限速 1 MB/s，可随时关掉。
+              {t("别人的流量会占用你的上行。内容仍是加密的，你看不到文件。默认限速 1 MB/s，可随时关掉。")}
+              {" "}
               {listenPort.trim()
-                ? ` 将使用固定端口 ${listenPort.trim()}；若与当前监听不一致，需先重启闪摊。`
-                : " 未填固定端口时使用随机端口。"}
+                ? t(" 将使用固定端口 {port}；若与当前监听不一致，需先重启闪摊。", { port: listenPort.trim() })
+                : t("未填固定端口时使用随机端口。")}
             </p>
-            <p className="mt-2 text-sm leading-6 text-pine">{reachNote}</p>
+            <p className="mt-2 text-sm leading-6 text-pine">{localizeBackendText(reachNote)}</p>
             <div className="mt-5 flex justify-end gap-2">
               <Button type="button" className="bg-transparent text-ink hover:bg-paper" onClick={() => setAsk(false)}>
-                先不要
+                {t("先不要")}
               </Button>
               <Button
                 type="button"
                 disabled={busy || (!capable && !listenPort.trim())}
                 onClick={() => void apply(true, limitBps, listenPort)}
               >
-                {busy ? "正在打开" : "打开中继"}
+                {busy ? t("正在打开") : t("打开中继")}
               </Button>
             </div>
           </div>

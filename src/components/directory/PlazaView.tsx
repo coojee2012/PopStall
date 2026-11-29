@@ -1,3 +1,4 @@
+import { localizeBackendText, t } from "../../i18n";
 import { LayoutGrid, List } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../ui/button";
@@ -116,7 +117,7 @@ export function PlazaView({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper">
       <div className="flex gap-1.5 overflow-x-auto px-5 pt-4">
-        {kindFilters.map((filter) => (
+        {kindFilters().map((filter) => (
           <button
             key={filter.id}
             type="button"
@@ -135,34 +136,34 @@ export function PlazaView({
 
       <div className="flex items-center justify-between gap-3 px-5 pt-3">
         <p className="text-[12px] text-muted tabular-nums">
-          {ready ? `${stallRows.length.toLocaleString("zh-CN")} 个摊` : "正在接入广场"}
+          {ready ? t("{n} 个摊", { n: stallRows.length.toLocaleString("zh-CN") }) : t("正在接入广场")}
         </p>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5 text-[12px] text-muted">
             <SortButton active={sort === "fresh"} onClick={() => setSort("fresh")}>
-              最新
+              {t("最新")}
             </SortButton>
             <span className="text-soft">/</span>
             <SortButton active={sort === "name"} onClick={() => setSort("name")}>
-              名称
+              {t("名称")}
             </SortButton>
           </div>
           <div className="flex rounded-lg border border-line bg-card p-0.5">
-            <ViewButton active={view === "grid"} label="卡片" onClick={() => setView("grid")}>
+            <ViewButton active={view === "grid"} label={t("卡片")} onClick={() => setView("grid")}>
               <LayoutGrid className="size-3.5" strokeWidth={1.75} />
             </ViewButton>
-            <ViewButton active={view === "list"} label="列表" onClick={() => setView("list")}>
+            <ViewButton active={view === "list"} label={t("列表")} onClick={() => setView("list")}>
               <List className="size-3.5" strokeWidth={1.75} />
             </ViewButton>
           </div>
         </div>
       </div>
 
-      {problem ? <p className="px-5 pt-2 text-[13px] text-ember-dark">{problem}</p> : null}
+      {problem ? <p className="px-5 pt-2 text-[13px] text-ember-dark">{localizeBackendText(problem)}</p> : null}
 
       {showBanner ? (
         <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-moss/80 px-4 py-2.5">
-          <p className="text-[12px] font-medium text-pine">常去的摊今晚开着</p>
+          <p className="text-[12px] font-medium text-pine">{t("常去的摊今晚开着")}</p>
           {livePins.slice(0, 3).map((stall) => (
             <button
               key={stall.endpointId}
@@ -171,11 +172,11 @@ export function PlazaView({
               onClick={() => beginOpen(stall)}
               className="max-w-40 truncate rounded-full bg-card px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-line disabled:opacity-50"
             >
-              {stall.title}
+              {localizeBackendText(stall.title)}
             </button>
           ))}
           {livePins.length > 3 ? (
-            <span className="text-[11px] text-pine">还有 {livePins.length - 3} 家</span>
+            <span className="text-[11px] text-pine">{t("还有 {n} 家", { n: livePins.length - 3 })}</span>
           ) : null}
         </div>
       ) : null}
@@ -183,7 +184,7 @@ export function PlazaView({
       <div className="mt-3 flex min-h-0 flex-1 gap-4 overflow-hidden px-5 pb-5">
         <div className="min-h-0 min-w-0 flex-1">
           {!ready ? (
-            <p className="py-8 text-[13px] text-muted">正在把广场接进来。</p>
+            <p className="py-8 text-[13px] text-muted">{t("正在把广场接进来。")}</p>
           ) : stallRows.length === 0 ? (
             <Empty
               desk={desk}
@@ -267,9 +268,9 @@ export function PlazaView({
               });
             }}
           >
-            <h2 className="text-xl font-semibold tracking-tight">进入 {ask.title}</h2>
+            <h2 className="text-xl font-semibold tracking-tight">{t("进入 {title}", { title: localizeBackendText(ask.title) })}</h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              这是私密摊位。广场上的那句话谁都看得见，里面的内容要密码。
+              {t("这是私密摊位。广场上的那句话谁都看得见，里面的内容要密码。")}
             </p>
             <input
               type="password"
@@ -280,13 +281,13 @@ export function PlazaView({
               onChange={(event) => setPass(event.target.value)}
               className="mt-4 w-full rounded-full border border-line bg-sidebar px-4 py-2 text-[13px] outline-none focus:border-line-strong focus:bg-card"
             />
-            {passError ? <p className="mt-3 text-[13px] text-ember-dark">{passError}</p> : null}
+            {passError ? <p className="mt-3 text-[13px] text-ember-dark">{localizeBackendText(passError)}</p> : null}
             <div className="mt-4 flex gap-2">
               <Button type="submit" disabled={busy || pass.trim().length === 0}>
-                {busy ? "正在确认" : "进去"}
+                {busy ? t("正在确认") : t("进去")}
               </Button>
               <Button variant="quiet" type="button" onClick={() => setAsk(null)}>
-                取消
+                {t("取消")}
               </Button>
             </div>
           </form>
@@ -355,25 +356,25 @@ function Empty({
 }) {
   const copy = filtered
     ? query
-      ? `没有摊位写着「${query}」。`
-      : "这一类里还没有摊。"
+      ? t("没有摊位写着「{q}」。", { q: query })
+      : t("这一类里还没有摊。")
     : desk === "kept"
-      ? "点亮摊名旁边的星。下次打开闪摊，先看见他们今晚开没开。"
+      ? t("点亮摊名旁边的星。下次打开闪摊，先看见他们今晚开没开。")
       : desk === "trail"
-        ? "走进过的摊会留在这台电脑上，下次可以接着逛。"
-        : "还没有看见别人的摊。对方也开着闪摊的话，过一会儿会出现在这里。";
+        ? t("走进过的摊会留在这台电脑上，下次可以接着逛。")
+        : t("还没有看见别人的摊。对方也开着闪摊的话，过一会儿会出现在这里。");
   return (
     <div className="mt-2 max-w-xl rounded-2xl border border-line bg-card px-5 py-5 text-[13px] leading-6 text-muted shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
       {copy}
       {desk === "market" && !filtered ? (
         <p className="mt-3 text-[12px] text-soft">
-          也可以先自己开一间——顶栏右侧「我要摆摊」。
+          {t("也可以先自己开一间——顶栏右侧「我要摆摊」。")}
           <button
             type="button"
             onClick={() => onOpenStall?.()}
             className="ml-1 font-medium text-ink underline-offset-2 hover:underline"
           >
-            去设置
+            {t("去设置")}
           </button>
         </p>
       ) : null}
@@ -444,13 +445,13 @@ function layoutRows(
     .sort((a, b) => b.lastVisit - a.lastVisit || a.title.localeCompare(b.title, "zh-CN"));
   const rows: Row[] = [];
   if (live.length > 0 && offline.length > 0) {
-    rows.push({ id: "note-live", tone: "note", text: "今晚开着" });
+    rows.push({ id: "note-live", tone: "note", text: t("今晚开着") });
   }
   for (const stall of live) {
     rows.push({ id: stall.endpointId, tone: "stall", stall });
   }
   if (offline.length > 0) {
-    rows.push({ id: "note-offline", tone: "note", text: "这会儿没开" });
+    rows.push({ id: "note-offline", tone: "note", text: t("这会儿没开") });
   }
   for (const stall of offline) {
     rows.push({ id: stall.endpointId, tone: "stall", stall });

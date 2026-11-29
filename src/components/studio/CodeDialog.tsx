@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import { GuestPanel } from "./GuestPanel";
@@ -25,11 +26,11 @@ export function CodeDialog({ onClose }: { onClose: () => void }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="share-code-title" className="font-serif text-2xl">
-              用分享码找人
+              {t("用分享码找人")}
             </h2>
-            <p className="mt-1 text-sm leading-6 text-muted">广场上找不到的时候，贴上对方单独给你的码。</p>
+            <p className="mt-1 text-sm leading-6 text-muted">{t("广场上找不到的时候，贴上对方单独给你的码。")}</p>
           </div>
-          <button type="button" aria-label="关闭" onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-paper">
+          <button type="button" aria-label={t("关闭")} onClick={onClose} className="grid size-8 place-items-center rounded-full hover:bg-paper">
             <X className="size-4" />
           </button>
         </div>

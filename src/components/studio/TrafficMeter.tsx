@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { t } from "../../i18n";
 import { traffic } from "../../lib/api";
 import { cn } from "../../lib/utils";
 
@@ -51,9 +52,9 @@ export function TrafficMeter({ floating = false }: { floating?: boolean }) {
         floating && "fixed bottom-4 right-5 z-30 shadow-[0_10px_30px_rgba(36,25,16,0.08)]",
       )}
     >
-      上传 {formatRate(rates.up)}
+      {t("上传 {rate}", { rate: formatRate(rates.up) })}
       <span className="mx-2 text-line">·</span>
-      下载 {formatRate(rates.down)}
+      {t("下载 {rate}", { rate: formatRate(rates.down) })}
     </p>
   );
 }

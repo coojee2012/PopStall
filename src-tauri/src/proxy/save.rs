@@ -1,8 +1,12 @@
+#[cfg(not(target_os = "android"))]
 use std::path::{Path, PathBuf};
-
+#[cfg(not(target_os = "android"))]
 use tauri::AppHandle;
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_dialog::{DialogExt, FilePath};
+#[cfg(not(target_os = "android"))]
 use tokio::io::AsyncWriteExt;
+#[cfg(not(target_os = "android"))]
 use tokio::sync::oneshot;
 use url::Url;
 
@@ -35,22 +39,24 @@ pub fn save_as_request(url: &Url, port: u16) -> Option<(String, String)> {
 }
 
 /// Ask the user where to save, then stream `origin + media_path` to that file.
+#[cfg(not(target_os = "android"))]
 pub async fn save_from_stage(
     app: AppHandle,
     origin: String,
     media_path: String,
     file_name: String,
 ) -> Result<(), String> {
+    let url = format!("{}{}", origin.trim_end_matches('/'), media_path);
     let dest = pick_save_path(&app, &file_name).await?;
     let Some(dest) = dest else {
         return Ok(());
     };
-    let url = format!("{}{}", origin.trim_end_matches('/'), media_path);
     download_to_file(&url, &dest).await?;
     tracing::info!(path = %dest.display(), "saved stall file");
     Ok(())
 }
 
+#[cfg(not(target_os = "android"))]
 async fn pick_save_path(app: &AppHandle, file_name: &str) -> Result<Option<PathBuf>, String> {
     let (tx, rx) = oneshot::channel();
     app.dialog()
@@ -71,6 +77,7 @@ async fn pick_save_path(app: &AppHandle, file_name: &str) -> Result<Option<PathB
     }
 }
 
+#[cfg(not(target_os = "android"))]
 async fn download_to_file(url: &str, dest: &Path) -> Result<(), String> {
     let client = reqwest::Client::new();
     let mut response = client

@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { DoorOpen } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "../../stores/session";
@@ -18,8 +19,8 @@ export function GuestPanel({ embedded = false }: { embedded?: boolean }) {
       {embedded ? null : (
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-serif text-2xl">串门</p>
-            <p className="mt-1 text-sm leading-6 text-muted">粘贴分享码。摊位在这一页里打开，不会跳到系统浏览器。</p>
+            <p className="font-serif text-2xl">{t("串门")}</p>
+            <p className="mt-1 text-sm leading-6 text-muted">{t("粘贴分享码。摊位在这一页里打开，不会跳到系统浏览器。")}</p>
           </div>
           <DoorOpen className="mt-1 size-5 text-ember" />
         </div>
@@ -27,7 +28,7 @@ export function GuestPanel({ embedded = false }: { embedded?: boolean }) {
 
       <Textarea
         value={shareCode}
-        placeholder="endpoint 开头的分享码"
+        placeholder={t("endpoint 开头的分享码")}
         onChange={(event) => setShareCode(event.target.value)}
         spellCheck={false}
         autoFocus={embedded}
@@ -37,7 +38,7 @@ export function GuestPanel({ embedded = false }: { embedded?: boolean }) {
         value={password}
         autoComplete="off"
         maxLength={48}
-        placeholder="这间摊如果写了密码"
+        placeholder={t("这间摊如果写了密码")}
         onChange={(event) => setPassword(event.target.value)}
         className="w-full rounded-full border border-line bg-paper px-4 py-2 text-sm outline-none focus:border-ember"
       />
@@ -55,11 +56,11 @@ export function GuestPanel({ embedded = false }: { embedded?: boolean }) {
           }}
           disabled={busy}
         >
-          {busy ? "正在打开" : "打开摊位"}
+          {busy ? t("正在打开") : t("打开摊位")}
         </Button>
       </div>
 
-      <StatusDot tone={busy ? "busy" : "idle"} label={busy ? "正在接入摊位" : "贴上分享码就能打开"} />
+      <StatusDot tone={busy ? "busy" : "idle"} label={busy ? t("正在接入摊位") : t("贴上分享码就能打开")} />
     </>
   );
 

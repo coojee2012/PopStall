@@ -1,6 +1,7 @@
+import { localize, localizeBackendText, t } from "../../i18n";
 import { Copy, FolderOpen, Power } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cn, errorText } from "../../lib/utils";
+import { cn, errorMessage } from "../../lib/utils";
 import { useSession } from "../../stores/session";
 import type { ScanReport, StallChoice, ThemeId } from "../../types/ipc";
 import { StatusDot } from "../common/StatusDot";
@@ -18,6 +19,8 @@ const themes: { id: ThemeId; label: string; unit: string }[] = [
 
 export function HostPanel() {
   const folder = useSession((state) => state.folder);
+  const folderLabel = useSession((state) => state.folderLabel);
+  const folderSnapshot = useSession((state) => state.folderSnapshot);
   const scan = useSession((state) => state.scan);
   const scanning = useSession((state) => state.scanning);
   const choice = useSession((state) => state.choice);
@@ -66,7 +69,7 @@ export function HostPanel() {
       setCopyError(null);
     } catch (error) {
       setCopied(false);
-      setCopyError(errorText(error));
+      setCopyError(errorMessage(error));
     }
   }
 
@@ -115,9 +118,9 @@ export function HostPanel() {
       ) : (
         <>
           <div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight">{scan?.folderName ?? "摆一摊"}</h2>
+            <h2 className="font-serif text-3xl font-medium tracking-tight">{scan?.folderName ?? t("摆一摊")}</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-              {scan ? scanSummary(scan) : "选一个文件夹。里面是什么，就按什么摆出去。"}
+              {scan ? scanSummary(scan) : t("选一个文件夹。里面是什么，就按什么摆出去。")}
             </p>
           </div>
 
@@ -128,23 +131,24 @@ export function HostPanel() {
             className="flex items-center justify-between gap-4 rounded-[1.3rem] border border-dashed border-line bg-paper/80 px-4 py-4 text-left transition hover:border-[#d7b79a] disabled:cursor-wait"
           >
             <span className="min-w-0">
-              <span className="block text-xs tracking-wide text-muted">文件夹</span>
+              <span className="block text-xs tracking-wide text-muted">{t("文件夹")}</span>
               <span className="mt-1 block truncate font-serif text-xl">
-                {scanning ? "正在看里面有什么…" : (scan?.folderName ?? "选择文件夹")}
+                {scanning ? t("正在看里面有什么…") : (folderLabel ?? scan?.folderName ?? t("选择文件夹"))}
               </span>
-              {folder ? <span className="mt-1 block truncate text-xs text-muted">{folder}</span> : null}
+              {folder && !folderSnapshot ? <span className="mt-1 block truncate text-xs text-muted">{folder}</span> : null}
+              {folderSnapshot ? <span className="mt-1 block text-xs text-muted">{t("已从系统文件夹导入快照")}</span> : null}
             </span>
             <span className="inline-flex shrink-0 items-center gap-2 text-sm text-ember-dark">
               <FolderOpen className="size-4" />
-              {folder ? "换一个" : "选择"}
+              {folder ? t("换一个") : t("选择")}
             </span>
           </button>
-          {scan?.truncated ? <p className="text-xs text-ember-dark">文件很多，只认了前 5000 个。</p> : null}
+          {scan?.truncated ? <p className="text-xs text-ember-dark">{t("文件很多，只认了前 5000 个。")}</p> : null}
 
           {options.length > 1 ? (
             <div>
-              <p className="text-sm">这一次只摆一种</p>
-              <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="摆成">
+              <p className="text-sm">{t("这一次只摆一种")}</p>
+              <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t("摆成")}>
                 {options.map((option) => (
                   <button
                     key={option.id}
@@ -168,21 +172,21 @@ export function HostPanel() {
           ) : null}
 
           {scan && options.length === 0 ? (
-            <p className="text-sm leading-6 text-muted">这个文件夹里没有图片、音乐、视频、小说、文档，也没有网站首页。</p>
+            <p className="text-sm leading-6 text-muted">{t("这个文件夹里没有图片、音乐、视频、小说、文档，也没有网站首页。")}</p>
           ) : null}
 
           {folderChoice === "site" ? (
             <div className="rounded-2xl border border-line bg-sidebar px-4 py-3 text-[13px] leading-6 text-muted">
-              <p className="font-medium text-ink">原样网站 = 只托管静态文件</p>
+              <p className="font-medium text-ink">{t("原样网站 = 只托管静态文件")}</p>
               <p className="mt-1">
-                没有后端进程。若站点依赖 API / 登录 / WebSocket，请改用「转发本机端口」：本机先把前后端跑起来，再填那个端口。
+                {t("没有后端进程。若站点依赖 API / 登录 / WebSocket，请改用「转发本机端口」：本机先把前后端跑起来，再填那个端口。")}
               </p>
             </div>
           ) : null}
 
           {scan && options.length > 0 ? (
             <Button className="w-full py-2.5" onClick={() => void startHost()} disabled={busy || scanning || !ready}>
-              {busy ? "正在开张" : openLabel(folderChoice, scan)}
+              {busy ? t("正在开张") : openLabel(folderChoice, scan)}
             </Button>
           ) : null}
 
@@ -203,9 +207,9 @@ export function HostPanel() {
             }}
             className="rounded-2xl border border-dashed border-line-strong bg-card/80 px-4 py-3 text-left transition hover:border-ember/40 hover:bg-clay/40"
           >
-            <span className="block text-[13px] font-medium text-ink">有后端 API？转发本机端口</span>
+            <span className="block text-[13px] font-medium text-ink">{t("有后端 API？转发本机端口")}</span>
             <span className="mt-1 block text-[12px] leading-5 text-muted">
-              Next / Vite / Docker / 本地服务先在本机跑着，闪摊只做加密转发。适合带接口的完整网站。
+              {t("Next / Vite / Docker / 本地服务先在本机跑着，闪摊只做加密转发。适合带接口的完整网站。")}
             </span>
           </button>
         </>
@@ -244,35 +248,35 @@ function AppSetup({
   return (
     <>
       <div>
-        <h2 className="font-serif text-3xl font-medium tracking-tight">转发本机端口</h2>
+        <h2 className="font-serif text-3xl font-medium tracking-tight">{t("转发本机端口")}</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          本机先跑完整站点（前端 + API），再填监听端口。页面、同源接口、WebSocket 都会经闪摊加密转给访客。
+          {t("本机先跑完整站点（前端 + API），再填监听端口。页面、同源接口、WebSocket 都会经闪摊加密转给访客。")}
         </p>
       </div>
       <div className="rounded-2xl border border-line bg-sidebar px-4 py-3 text-[12px] leading-5 text-muted">
-        <p>· 前端请求请用相对路径（如 <code className="font-mono text-[11px] text-ink">/api/...</code>），不要写死其它 localhost 端口。</p>
-        <p className="mt-1">· 只转发你信任的开发服或自建站点；不要转发数据库、管理后台或未鉴权服务。</p>
-        <p className="mt-1">· 访客侧是系统 WebView（macOS WKWebView / Windows WebView2），不是完整 Chrome 扩展环境。</p>
+        <p>{t("· 前端请求请用相对路径（如")} <code className="font-mono text-[11px] text-ink">/api/...</code>{t("），不要写死其它 localhost 端口。")}</p>
+        <p className="mt-1">{t("· 只转发你信任的开发服或自建站点；不要转发数据库、管理后台或未鉴权服务。")}</p>
+        <p className="mt-1">{t("· 访客侧是系统 WebView（macOS WKWebView / Windows WebView2），不是完整 Chrome 扩展环境。")}</p>
       </div>
       <label className="flex items-center justify-between gap-3 rounded-[1.3rem] border border-line bg-paper px-4 py-4">
         <span>
-          <span className="block text-xs text-muted">本机端口</span>
-          <span className="mt-1 block text-sm text-muted">例如 Vite 5173、Next 3000、你自己的后端端口。</span>
+          <span className="block text-xs text-muted">{t("本机端口")}</span>
+          <span className="mt-1 block text-sm text-muted">{t("例如 Vite 5173、Next 3000、你自己的后端端口。")}</span>
         </span>
         <input
           value={port}
           inputMode="numeric"
-          aria-label="端口"
+          aria-label={t("端口")}
           onChange={(event) => onPort(event.target.value)}
           className="w-24 rounded-full border border-line bg-card px-3 py-2 text-center text-ink outline-none focus:border-ember"
         />
       </label>
       <Button className="w-full py-2.5" onClick={onStart} disabled={busy}>
-        {busy ? "正在开张" : "开始转发"}
+        {busy ? t("正在开张") : t("开始转发")}
       </Button>
       <OptionalFields open={more} blurb={blurb} password={password} onToggle={onToggleMore} onBlurb={onBlurb} onPassword={onPassword} />
       <button type="button" onClick={onBack} className="self-start text-sm text-muted hover:text-ink">
-        改回选择文件夹
+        {t("改回选择文件夹")}
       </button>
     </>
   );
@@ -296,36 +300,36 @@ function OptionalFields({
   return (
     <div>
       <button type="button" onClick={onToggle} className="text-sm text-ember-dark">
-        {open ? "收起一句话和密码" : "给广场写一句，或设个密码"}
+        {open ? t("收起一句话和密码") : t("给广场写一句，或设个密码")}
       </button>
       {open ? (
         <div className="mt-3 flex flex-col gap-3">
           <label className="block">
             <span className="flex items-baseline justify-between gap-3 text-sm">
-              <span>给广场的一句话</span>
+              <span>{t("给广场的一句话")}</span>
               <span className="font-mono text-xs text-muted">{Array.from(blurb).length}/100</span>
             </span>
             <textarea
               value={blurb}
               maxLength={100}
               rows={2}
-              placeholder="别人按这里的词找你，比如：爵士、夜里、民谣"
+              placeholder={t("别人按这里的词找你，比如：爵士、夜里、民谣")}
               onChange={(event) => onBlurb(event.target.value)}
               className="mt-2 w-full resize-none rounded-[1.1rem] border border-line bg-paper px-4 py-3 text-sm leading-6 outline-none focus:border-ember"
             />
           </label>
           <label className="block">
-            <span className="text-sm">密码</span>
+            <span className="text-sm">{t("密码")}</span>
             <input
               type="password"
               value={password}
               autoComplete="new-password"
               maxLength={48}
-              placeholder="留空就是公开摊"
+              placeholder={t("留空就是公开摊")}
               onChange={(event) => onPassword(event.target.value)}
               className="mt-2 w-full rounded-full border border-line bg-paper px-4 py-2 text-sm outline-none focus:border-ember"
             />
-            <span className="mt-2 block text-xs leading-5 text-muted">广场上仍看得见摊名和那句话。密码别写进那句话里。</span>
+            <span className="mt-2 block text-xs leading-5 text-muted">{t("广场上仍看得见摊名和那句话。密码别写进那句话里。")}</span>
           </label>
         </div>
       ) : null}
@@ -348,11 +352,11 @@ function availableOptions(scan: ScanReport): { id: StallChoice; label: string; c
   for (const theme of themes) {
     const count = scan.counts[theme.id];
     if (count > 0) {
-      options.push({ id: theme.id, label: theme.label, countLabel: `${count} ${theme.unit}` });
+      options.push({ id: theme.id, label: t(theme.label), countLabel: `${count} ${t(theme.unit)}` });
     }
   }
   if (scan.hasIndex) {
-    options.push({ id: "site", label: "原样网站", countLabel: "有首页" });
+    options.push({ id: "site", label: t("原样网站"), countLabel: t("有首页") });
   }
   return options;
 }
@@ -362,37 +366,37 @@ function scanSummary(scan: ScanReport) {
   for (const theme of themes) {
     const count = scan.counts[theme.id];
     if (count > 0) {
-      parts.push(`${count} ${theme.unit}${theme.label}`);
+      parts.push(t("{n} {unit}{label}", { n: count, unit: t(theme.unit), label: t(theme.label) }));
     }
   }
   if (scan.hasIndex) {
-    parts.push("有网站首页");
+    parts.push(t("有网站首页"));
   }
   if (scan.counts.other > 0) {
-    parts.push(`${scan.counts.other} 个不摆出的文件`);
+    parts.push(t("{n} 个不摆出的文件", { n: scan.counts.other }));
   }
   if (parts.length === 0) {
-    return "没有认出可以摆出的内容。";
+    return t("没有认出可以摆出的内容。");
   }
   if (parts.length === 1) {
-    return `${parts[0]}。`;
+    return t("{part}。", { part: parts[0] });
   }
-  return `${parts.join("，")}。这一次只摆一种，认出来的第一种会先被选中。`;
+  return t("{parts}。这一次只摆一种，认出来的第一种会先被选中。", { parts: parts.join(t("，")) });
 }
 
 function openLabel(choice: StallChoice | null, scan: ScanReport | null) {
   if (!choice || choice === "app") {
-    return "先选择文件夹";
+    return t("先选择文件夹");
   }
   if (choice === "site") {
-    return "按网站摆出";
+    return t("按网站摆出");
   }
   const theme = themes.find((item) => item.id === choice);
   const count = scan?.counts[choice] ?? 0;
   if (!theme || count <= 0) {
-    return "开张";
+    return t("开张");
   }
-  return `摆出这 ${count} ${theme.unit}${theme.label}`;
+  return t("摆出这 {n} {unit}{label}", { n: count, unit: t(theme.unit), label: t(theme.label) });
 }
 
 function LiveStall({
@@ -422,42 +426,45 @@ function LiveStall({
   onPreview: () => void;
   onStop: () => void;
 }) {
-  const name = root.split(/[/\\]/).filter(Boolean).pop() || root;
+  const folderLabel = useSession((state) => state.folderLabel);
+  const folderSnapshot = useSession((state) => state.folderSnapshot);
+  const name = folderLabel || root.split(/[/\\]/).filter(Boolean).pop() || root;
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-[1.3rem] bg-moss px-4 py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-serif text-2xl">{name}</p>
-            <p className="mt-1 text-sm text-pine">{modeLabel}</p>
+            <p className="mt-1 text-sm text-pine">{localize(modeLabel)}</p>
+            {folderSnapshot ? <p className="mt-1 text-xs text-pine">{t("已从系统文件夹导入快照")}</p> : null}
           </div>
-          <StatusDot tone="live" label={locked ? "私密营业" : "营业中"} />
+          <StatusDot tone="live" label={locked ? t("私密营业") : t("营业中")} />
         </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
         <Button className="flex-1" onClick={onPreview}>
-          先看一眼
+          {t("先看一眼")}
         </Button>
         <Button variant="quiet" className="flex-1" onClick={onCopy}>
           <Copy className="size-4" />
-          {copied ? "已复制" : "复制分享码"}
+          {copied ? t("已复制") : t("复制分享码")}
         </Button>
       </div>
       <p className="text-xs leading-5 text-muted">
-        {relayReady ? "广场上的人现在就能进来。分享码留给广场上看不见你的朋友。" : "中继还在接上。同一网络可以先用分享码，接上之后全球都能打开。"}
+        {relayReady ? t("广场上的人现在就能进来。分享码留给广场上看不见你的朋友。") : t("中继还在接上。同一网络可以先用分享码，接上之后全球都能打开。")}
       </p>
-      {copyError ? <p className="text-xs text-ember-dark">{copyError}，可以展开分享码手动复制。</p> : null}
+        {copyError ? <p className="text-xs text-ember-dark">{t("{error}，可以展开分享码手动复制。", { error: localizeBackendText(copyError) })}</p> : null}
 
       <details className="rounded-[1.1rem] border border-line bg-paper px-4 py-3">
-        <summary className="cursor-pointer text-sm text-muted">查看分享码</summary>
+        <summary className="cursor-pointer text-sm text-muted">{t("查看分享码")}</summary>
         <textarea readOnly className="mt-3 min-h-24 w-full resize-y bg-transparent font-mono text-[11px] leading-5 text-ink outline-none" value={shareCode} />
-        <p className="mt-1 break-all font-mono text-[11px] text-muted">{endpointId}</p>
+        {!folderSnapshot ? <p className="mt-1 break-all font-mono text-[11px] text-muted">{endpointId}</p> : null}
       </details>
 
       <Button variant="danger" className="self-start" onClick={onStop} disabled={busy}>
         <Power className="size-4" />
-        {busy ? "正在打烊" : "打烊"}
+        {busy ? t("正在打烊") : t("打烊")}
       </Button>
     </div>
   );
