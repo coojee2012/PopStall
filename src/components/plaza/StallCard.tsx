@@ -56,7 +56,7 @@ export const StallCard = memo(function StallCard({
         }
       }}
       className={cn(
-        "group flex flex-col rounded-2xl border border-line bg-card p-4 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition",
+        "focus-ring group flex flex-col rounded-2xl border border-line bg-card p-4 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition sm:p-5",
         stall.live
           ? "cursor-pointer hover:border-line-strong hover:shadow-[0_8px_24px_rgba(28,25,23,0.06)]"
           : "cursor-default opacity-60",
@@ -103,7 +103,7 @@ export const StallCard = memo(function StallCard({
                 event.stopPropagation();
                 togglePin(stall);
               }}
-              className="grid size-7 shrink-0 place-items-center rounded-full text-soft opacity-70 transition hover:bg-sidebar hover:text-ink group-hover:opacity-100"
+              className="focus-ring min-touch grid size-9 shrink-0 place-items-center rounded-full text-soft opacity-70 transition hover:bg-sidebar hover:text-ink group-hover:opacity-100 sm:size-7"
             >
               <Star
                 className={cn("size-3.5", stall.pinned ? "fill-ember text-ember" : "")}
@@ -164,7 +164,7 @@ export const StallRow = memo(function StallRow({
   return (
     <div
       className={cn(
-        "flex h-full items-center gap-3 border-b border-line px-5",
+        "flex h-full items-center gap-3 border-b border-line px-4 sm:px-5",
         stall.live ? "hover:bg-card" : "opacity-60",
         justSeen && stall.live && "bg-clay/40",
       )}
@@ -177,7 +177,7 @@ export const StallRow = memo(function StallRow({
           type="button"
           disabled={busy}
           onClick={onOpen}
-          className="min-w-0 flex-1 text-left disabled:cursor-wait"
+          className="focus-ring min-touch min-w-0 flex-1 rounded-xl text-left disabled:cursor-wait"
         >
           <span className="block truncate text-[15px] font-semibold tracking-tight leading-tight">
             {localizeBackendText(stall.title)}
@@ -202,7 +202,7 @@ export const StallRow = memo(function StallRow({
         type="button"
         aria-label={stall.pinned ? t("从常去拿下") : t("标成常去")}
         onClick={() => togglePin(stall)}
-        className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-sidebar"
+        className="focus-ring min-touch grid size-9 shrink-0 place-items-center rounded-full hover:bg-sidebar sm:size-8"
       >
         <Star
           className={cn("size-3.5", stall.pinned ? "fill-ember text-ember" : "text-soft")}

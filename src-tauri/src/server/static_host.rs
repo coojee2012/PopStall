@@ -467,7 +467,12 @@ fn parse_byte_range(header: &str, total: u64, ceiling: u64) -> Option<(u64, u64)
 }
 
 fn html(method: &Method, status: StatusCode, body: &str) -> Response {
-    bytes_response(method, status, "text/html; charset=utf-8", body.as_bytes())
+    let mut response = bytes_response(method, status, "text/html; charset=utf-8", body.as_bytes());
+    response.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(crate::proxy::PROXY_CSP),
+    );
+    response
 }
 
 fn bytes_response(

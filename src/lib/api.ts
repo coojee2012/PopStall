@@ -9,7 +9,7 @@ export function inDesktopApp(): boolean {
   return isTauri();
 }
 
-async function getAppPlatform(): Promise<AppPlatform> {
+export async function getAppPlatform(): Promise<AppPlatform> {
   if (cachedPlatform) {
     return cachedPlatform;
   }

@@ -1,7 +1,7 @@
 import { localizeBackendText, t } from "../../i18n";
-import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import * as api from "../../lib/api";
+import { usePlatform } from "../../lib/platform";
 import { errorMessage } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
@@ -60,7 +60,8 @@ function parseListenPort(raw: string): number | null {
 }
 
 export function HelperRelayCard() {
-  const desktop = isTauri();
+  const platform = usePlatform();
+  const desktop = platform !== "browser";
   const [enabled, setEnabled] = useState(false);
   const [limitBps, setLimitBps] = useState(DEFAULT_LIMIT_BPS);
   const [listenPort, setListenPort] = useState("");
@@ -72,6 +73,19 @@ export function HelperRelayCard() {
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ask) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAsk(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ask]);
 
   function syncStatus(status: Awaited<ReturnType<typeof api.helperStatus>>) {
     setEnabled(status.enabled);
@@ -228,7 +242,7 @@ export function HelperRelayCard() {
               }
               setAsk(true);
             }}
-            className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-40 ${enabled ? "bg-pine" : "bg-line"}`}
+            className={`focus-ring min-touch relative h-9 w-16 shrink-0 rounded-full transition disabled:opacity-40 sm:h-8 sm:w-14 ${enabled ? "bg-pine" : "bg-line"}`}
           >
             <span
               className={`absolute top-1 size-6 rounded-full bg-card shadow transition ${enabled ? "left-7" : "left-1"}`}
@@ -246,7 +260,7 @@ export function HelperRelayCard() {
               value={listenPort}
               disabled={busy || enabled}
               onChange={(event) => setListenPort(event.target.value)}
-              className="w-36 rounded-[0.9rem] border border-line bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-ink disabled:opacity-50"
+              className="focus-ring min-touch w-full rounded-[0.9rem] border border-line bg-paper px-3 font-mono text-base outline-none disabled:opacity-50 sm:w-36 sm:text-sm"
             />
             <Button
               type="button"
@@ -271,7 +285,7 @@ export function HelperRelayCard() {
               type="button"
               disabled={busy}
               onClick={() => void apply(enabled, item.value, listenPort)}
-              className={`rounded-full border px-3 py-1 text-xs transition ${
+              className={`focus-ring min-touch rounded-full border px-3 text-xs transition ${
                 limitBps === item.value ? "border-ink bg-ink text-paper" : "border-line bg-card text-ink hover:border-[#d7b79a]"
               }`}
             >
@@ -295,8 +309,14 @@ export function HelperRelayCard() {
       </Card>
 
       {ask ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/40 px-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-[1.4rem] border border-line bg-card p-5 shadow-lg">
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center" onClick={() => setAsk(false)}>
+          <div
+            className="w-full max-w-md p-3 safe-bottom sm:p-0"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="surface-raised max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl p-5 sm:rounded-[1.4rem]">
             <h4 className="font-serif text-2xl">{t("确认当互助中继？")}</h4>
             <p className="mt-3 text-sm leading-6 text-muted">
               {t("别人的流量会占用你的上行。内容仍是加密的，你看不到文件。默认限速 1 MB/s，可随时关掉。")}
@@ -317,6 +337,7 @@ export function HelperRelayCard() {
               >
                 {busy ? t("正在打开") : t("打开中继")}
               </Button>
+            </div>
             </div>
           </div>
         </div>

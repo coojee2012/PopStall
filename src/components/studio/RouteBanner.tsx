@@ -43,7 +43,7 @@ export function RouteBanner() {
 
   return (
     <div
-      className={`border-b px-5 py-2.5 text-[12px] leading-5 ${
+      className={`border-b px-4 py-2.5 text-[12px] leading-5 sm:px-6 ${
         viaHelper ? "border-pine/20 bg-moss text-pine" : "border-ember/25 bg-clay text-ember-dark"
       }`}
     >

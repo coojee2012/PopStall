@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>{{TITLE}}</title>
 <style>
   :root {
@@ -30,7 +30,10 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
+  html { overscroll-behavior: contain; }
   body {
+    min-height: 100%;
+    overflow-x: hidden;
     background:
       radial-gradient(880px 380px at 0% -12%, rgba(196, 92, 38, 0.14), transparent 55%),
       var(--paper);
@@ -391,7 +394,7 @@
     padding: clamp(1.1rem, 2.4vw, 1.85rem);
     box-shadow: var(--shadow);
     font-family: var(--serif);
-    font-size: var(--read, 1.12rem);
+    font-size: max(16px, var(--read, 1.12rem));
     line-height: 1.85;
     overflow-wrap: anywhere;
   }
@@ -400,13 +403,20 @@
   article h2, article h3 { font-weight: 500; line-height: 1.35; }
   article pre {
     overflow: auto;
+    max-width: 100%;
     padding: 0.8rem 1rem;
     border-radius: 0.8rem;
     background: color-mix(in srgb, var(--ink) 6%, var(--card));
     font-family: ui-monospace, monospace;
     font-size: 0.86em;
     line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
+  article pre code { word-break: break-word; }
+  article a { overflow-wrap: anywhere; word-break: break-all; }
+  article img, article video, article table { max-width: 100%; height: auto; }
+  article table { display: block; overflow-x: auto; }
   .tools { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 0.55rem; flex-shrink: 0; }
   .pdf-pane {
     flex: 1;
@@ -492,6 +502,19 @@
   }
   #lightbox .zoom-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
   .empty { color: var(--muted); padding: 1.5rem 0; }
+  @media (pointer: coarse) {
+    button, input[type="search"] { min-height: 44px; }
+    .workspace-bar .seg button { padding: 0.35rem 0.8rem; }
+    .workspace-bar input[type="search"], .find input { padding: 0.4rem 0.85rem; }
+    .workspace-bar, .pager, .transport, .tools, .dock-controls, .zoom-tools { gap: 0.55rem; }
+    .row { padding: 0.7rem 0.6rem; }
+    .dl { padding: 0.5rem 0.8rem; }
+    #lightbox button { min-width: 44px; }
+    .workspace .pane, .cinema .stage-player { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+    .music-dock { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+    #lightbox { padding-bottom: calc(0.85rem + env(safe-area-inset-bottom)); }
+    main { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  }
   @media (max-width: 800px) {
     .workspace {
       grid-template-columns: 1fr;
@@ -503,6 +526,12 @@
       border-bottom: 1px solid var(--line);
     }
     .workspace .pane { grid-row: 3; }
+    article {
+      width: 100%;
+      max-width: none;
+      padding: 1rem calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+      border-radius: 0.75rem;
+    }
     .cinema {
       grid-template-columns: 1fr;
       grid-template-rows: auto minmax(8rem, 28vh) minmax(0, 1fr);
@@ -1366,7 +1395,7 @@ function renderNovel(root, stallTitle, items, blurb) {
 
 function resize(delta) {
   const current = Number(getComputedStyle(document.documentElement).getPropertyValue("--read").replace("px", "")) || 18;
-  const next = Math.min(28, Math.max(15, current + delta));
+  const next = Math.min(28, Math.max(16, current + delta));
   document.documentElement.style.setProperty("--read", next + "px");
   localStorage.setItem("popstall-read-size", String(next));
 }

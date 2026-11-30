@@ -21,12 +21,48 @@
   --color-clay: #fff7ed;
   --color-muted: #78716c;
   --color-soft: #a8a29e;
+
+  --color-reader-green: #e9efe6;
+  --color-reader-night: #17140f;
+  --reader-leading: 1.8;
 }
 
 html,
 body,
-#root {
+#root,
+#reader-root {
   height: 100%;
+}
+
+:root {
+  --ds-space-1: 0.25rem;
+  --ds-space-2: 0.5rem;
+  --ds-space-3: 0.75rem;
+  --ds-space-4: 1rem;
+  --ds-space-5: 1.25rem;
+  --ds-space-6: 1.5rem;
+  --ds-space-8: 2rem;
+  --ds-radius-sm: 0.75rem;
+  --ds-radius-md: 1rem;
+  --ds-radius-lg: 1.5rem;
+  --ds-shadow-panel: 0 16px 40px rgba(36, 25, 16, 0.04);
+  --ds-shadow-raised: 0 10px 30px rgba(28, 25, 23, 0.12);
+  --ds-z-content: 10;
+  --ds-z-popover: 40;
+  --ds-z-overlay: 60;
+  --ds-text-caption: clamp(0.6875rem, 0.66rem + 0.14vw, 0.75rem);
+  --ds-text-body: clamp(0.8125rem, 0.78rem + 0.18vw, 0.9375rem);
+  --ds-text-title: clamp(1.125rem, 1.02rem + 0.52vw, 1.375rem);
+  --ds-text-display: clamp(1.6rem, 1.35rem + 1.1vw, 2.25rem);
+}
+
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root,
+  #reader-root {
+    height: 100dvh;
+  }
 }
 
 .plaza-scroll {
@@ -47,17 +83,94 @@ body,
 body {
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "kern" 1, "liga" 1;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
 textarea,
 input {
   font: inherit;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.min-touch {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .min-touch {
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-inline {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.surface-panel {
+  border: 1px solid var(--color-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--ds-shadow-panel);
+}
+
+.surface-raised {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--color-card);
+  box-shadow: var(--ds-shadow-raised);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 2px;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.truncate-reveal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.truncate-reveal:focus,
+.truncate-reveal:hover {
+  overflow: visible;
+  white-space: normal;
+}
+
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 ::selection {

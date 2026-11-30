@@ -32,8 +32,27 @@ NETWORK_CONFIG_ATTR: Final[str] = f"{{{ANDROID_NS}}}networkSecurityConfig"
 NETWORK_CONFIG_VALUE: Final[str] = "@xml/network_security_config"
 ACTIVITY_NAME_ATTR: Final[str] = f"{{{ANDROID_NS}}}name"
 ACTIVITY_EXPORTED_ATTR: Final[str] = f"{{{ANDROID_NS}}}exported"
+SOFT_INPUT_MODE_ATTR: Final[str] = f"{{{ANDROID_NS}}}windowSoftInputMode"
+SOFT_INPUT_MODE_VALUE: Final[str] = "adjustResize"
 STAGE_ACTIVITY_NAME: Final[str] = "app.popstall.android.StageActivity"
 GRADLE_PROPERTIES = GENERATED_ANDROID / "gradle.properties"
+APP_BUILD_GRADLE = GENERATED_ANDROID / "app" / "build.gradle.kts"
+RELEASE_SIGNING_START: Final[str] = "    // android-post-init: release signing start"
+RELEASE_SIGNING_END: Final[str] = "    // android-post-init: release signing end"
+RELEASE_SIGNING_BLOCK: Final[str] = f"""    // android-post-init: release signing start
+    signingConfigs {{
+        create("release") {{
+            // Local builds default to the Android debug keystore so the APK is installable.
+            // Production builds should override these with a dedicated release keystore.
+            val keystorePath = System.getenv("POPSTALL_ANDROID_KEYSTORE")
+                ?: "${{System.getProperty("user.home")}}/.android/debug.keystore"
+            keyAlias = System.getenv("POPSTALL_ANDROID_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword = System.getenv("POPSTALL_ANDROID_KEY_PASSWORD") ?: "android"
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("POPSTALL_ANDROID_KEYSTORE_PASSWORD") ?: "android"
+        }}
+    }}
+    // android-post-init: release signing end"""
 SYSTEM_PROPERTIES: Final[dict[str, str]] = {
     "systemProp.java.net.useSystemProxies": "false",
     "systemProp.http.proxyHost": "",
@@ -101,6 +120,12 @@ def patch_manifest(manifest: Path) -> int | None:
             },
         )
         changed = True
+    for element in application.iter():
+        if local_name(element.tag) != "activity":
+            continue
+        if element.get(SOFT_INPUT_MODE_ATTR) != SOFT_INPUT_MODE_VALUE:
+            element.set(SOFT_INPUT_MODE_ATTR, SOFT_INPUT_MODE_VALUE)
+            changed = True
 
     if changed:
         buffer = io.BytesIO()
@@ -166,11 +191,51 @@ def patch_gradle_properties() -> int | None:
     return None
 
 
+def patch_release_signing() -> int | None:
+    if not APP_BUILD_GRADLE.exists():
+        return fail(f"missing generated Gradle build file: {APP_BUILD_GRADLE}")
+
+    source = APP_BUILD_GRADLE.read_text()
+    patched = source
+
+    if RELEASE_SIGNING_START not in patched:
+        anchor = "    buildTypes {"
+        if anchor not in patched:
+            return fail(f"missing buildTypes block in {APP_BUILD_GRADLE}")
+        patched = patched.replace(
+            anchor,
+            f"{RELEASE_SIGNING_BLOCK}\n\n{anchor}",
+            1,
+        )
+
+    signing_config_line = '            signingConfig = signingConfigs.getByName("release")'
+    if signing_config_line.strip() not in patched:
+        release_anchor = '        getByName("release") {\n'
+        if release_anchor not in patched:
+            return fail(f"missing release build type in {APP_BUILD_GRADLE}")
+        patched = patched.replace(
+            release_anchor,
+            f"{release_anchor}{signing_config_line}\n",
+            1,
+        )
+
+    if write_bytes_if_changed(APP_BUILD_GRADLE, patched.encode()):
+        print(f"android-post-init: patched {APP_BUILD_GRADLE}")
+    else:
+        print(f"android-post-init: already patched {APP_BUILD_GRADLE}")
+    return None
+
+
 def main() -> int:
     manifest = GENERATED_MAIN / "AndroidManifest.xml"
     if not manifest.exists():
         return fail(f"missing generated manifest: {manifest}")
-    for step in (patch_manifest(manifest), patch_kotlin_sources(), patch_gradle_properties()):
+    for step in (
+        patch_manifest(manifest),
+        patch_kotlin_sources(),
+        patch_gradle_properties(),
+        patch_release_signing(),
+    ):
         if step is not None:
             return step
     return 0

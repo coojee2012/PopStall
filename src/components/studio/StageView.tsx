@@ -52,7 +52,7 @@ export function StageView() {
   }
 
   return (
-    <div ref={root} className="fixed inset-0 z-40 flex h-screen w-screen flex-col overflow-hidden bg-paper">
+    <div ref={root} className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-paper">
       <StageChrome
         stage={stage}
         busy={busy}

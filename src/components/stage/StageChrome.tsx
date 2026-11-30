@@ -31,12 +31,12 @@ export function StageChrome({
 
   return (
     <div ref={chromeRef} className="relative z-50 shrink-0 border-b border-line bg-card">
-      <header className="flex h-12 items-center gap-3 px-3 sm:px-4">
+      <header className="flex h-14 items-center gap-2 px-3 sm:h-12 sm:gap-3 sm:px-4">
         <button
           type="button"
           onClick={onBack}
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-sidebar px-2.5 py-1.5 text-[12px] font-medium text-ink transition hover:bg-paper disabled:opacity-50"
+          className="focus-ring min-touch inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-sidebar px-2.5 py-1.5 text-[12px] font-medium text-ink transition hover:bg-paper disabled:opacity-50"
         >
           <ArrowLeft className="size-3.5" strokeWidth={1.75} />
           {t("返回广场")}

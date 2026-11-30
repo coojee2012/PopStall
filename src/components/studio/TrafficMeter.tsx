@@ -1,11 +1,12 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { traffic } from "../../lib/api";
+import { usePlatform } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 
 export function TrafficMeter({ floating = false }: { floating?: boolean }) {
-  const desktop = isTauri();
+  const platform = usePlatform();
+  const desktop = platform !== "browser";
   const [rates, setRates] = useState({ up: 0, down: 0 });
 
   useEffect(() => {

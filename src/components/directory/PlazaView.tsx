@@ -1,6 +1,6 @@
 import { localizeBackendText, t } from "../../i18n";
-import { LayoutGrid, List } from "lucide-react";
-import { useMemo, useState } from "react";
+import { LayoutGrid, List, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../ui/button";
 import { useKept, type KeptStall } from "../../lib/memory";
 import {
@@ -114,16 +114,29 @@ export function PlazaView({
   const showBanner = desk === "market" && terms.length === 0 && kind === "all" && livePins.length > 0;
   const showRail = desk === "market" && view === "grid";
 
+  useEffect(() => {
+    if (!ask) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAsk(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ask]);
+
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper">
-      <div className="flex gap-1.5 overflow-x-auto px-5 pt-4">
+      <div className="scrollbar-none flex gap-1.5 overflow-x-auto px-4 pt-3 sm:px-6 sm:pt-4">
         {kindFilters().map((filter) => (
           <button
             key={filter.id}
             type="button"
             onClick={() => setKind(filter.id)}
             className={cn(
-              "shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition",
+              "focus-ring min-touch shrink-0 rounded-full px-3 py-1 text-xs font-medium transition sm:text-[12px]",
               kind === filter.id
                 ? "bg-ink text-paper"
                 : "border border-line bg-card text-muted hover:text-ink",
@@ -134,12 +147,12 @@ export function PlazaView({
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-5 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
         <p className="text-[12px] text-muted tabular-nums">
           {ready ? t("{n} 个摊", { n: stallRows.length.toLocaleString("zh-CN") }) : t("正在接入广场")}
         </p>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-0.5 text-[12px] text-muted">
+          <div className="flex items-center gap-0.5 text-xs text-muted sm:text-[12px]">
             <SortButton active={sort === "fresh"} onClick={() => setSort("fresh")}>
               {t("最新")}
             </SortButton>
@@ -148,7 +161,7 @@ export function PlazaView({
               {t("名称")}
             </SortButton>
           </div>
-          <div className="flex rounded-lg border border-line bg-card p-0.5">
+          <div className="flex rounded-lg border border-line bg-card p-0.5 sm:p-0.5">
             <ViewButton active={view === "grid"} label={t("卡片")} onClick={() => setView("grid")}>
               <LayoutGrid className="size-3.5" strokeWidth={1.75} />
             </ViewButton>
@@ -159,10 +172,10 @@ export function PlazaView({
         </div>
       </div>
 
-      {problem ? <p className="px-5 pt-2 text-[13px] text-ember-dark">{localizeBackendText(problem)}</p> : null}
+      {problem ? <p className="px-4 pt-2 text-[13px] text-ember-dark sm:px-6">{localizeBackendText(problem)}</p> : null}
 
       {showBanner ? (
-        <div className="mx-5 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-moss/80 px-4 py-2.5">
+        <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-moss/80 px-4 py-2.5 sm:mx-6">
           <p className="text-[12px] font-medium text-pine">{t("常去的摊今晚开着")}</p>
           {livePins.slice(0, 3).map((stall) => (
             <button
@@ -170,7 +183,7 @@ export function PlazaView({
               type="button"
               disabled={busy}
               onClick={() => beginOpen(stall)}
-              className="max-w-40 truncate rounded-full bg-card px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-line disabled:opacity-50"
+              className="focus-ring min-touch max-w-40 truncate rounded-full bg-card px-3 text-xs font-medium text-ink ring-1 ring-line disabled:opacity-50 sm:text-[12px]"
             >
               {localizeBackendText(stall.title)}
             </button>
@@ -181,7 +194,7 @@ export function PlazaView({
         </div>
       ) : null}
 
-      <div className="mt-3 flex min-h-0 flex-1 gap-4 overflow-hidden px-5 pb-5">
+      <div className="mt-3 flex min-h-0 flex-1 gap-4 overflow-hidden px-4 pb-4 sm:px-6 sm:pb-5">
         <div className="min-h-0 min-w-0 flex-1">
           {!ready ? (
             <p className="py-8 text-[13px] text-muted">{t("正在把广场接进来。")}</p>
@@ -240,57 +253,72 @@ export function PlazaView({
 
       {ask ? (
         <div
-          className="fixed inset-0 z-30 flex items-start justify-center bg-ink/25 px-4 pt-[14vh] backdrop-blur-[2px]"
-          onMouseDown={() => setAsk(null)}
+          className="fixed inset-0 z-30 flex items-end justify-center bg-ink/30 backdrop-blur-[2px] sm:items-start sm:pt-[14vh]"
+          onClick={() => setAsk(null)}
         >
-          <form
-            className="w-full max-w-md rounded-2xl border border-line bg-card px-6 py-5 shadow-[0_24px_60px_rgba(28,25,23,0.16)]"
-            onMouseDown={(event) => event.stopPropagation()}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const stall = ask;
-              const password = pass.trim();
-              if (!password) {
-                setPassError("先写密码");
-                return;
-              }
-              setPassError(null);
-              void openDiscovered(stall.endpointId, stall.title, {
-                label: stall.label,
-                blurb: stall.blurb,
-                password,
-              }).then((opened) => {
-                if (opened) {
-                  setAsk(null);
+          <div className="w-full max-w-md p-3 safe-bottom sm:p-0" onClick={(event) => event.stopPropagation()}>
+            <form
+              className="surface-raised max-h-[85dvh] w-full overflow-y-auto px-5 py-5 sm:px-6 sm:py-6"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const stall = ask;
+                const password = pass.trim();
+                if (!password) {
+                  setPassError("先写密码");
                   return;
                 }
-                setPassError(useSession.getState().error ?? "密码不对");
-              });
-            }}
-          >
-            <h2 className="text-xl font-semibold tracking-tight">{t("进入 {title}", { title: localizeBackendText(ask.title) })}</h2>
-            <p className="mt-2 text-[13px] leading-6 text-muted">
-              {t("这是私密摊位。广场上的那句话谁都看得见，里面的内容要密码。")}
-            </p>
-            <input
-              type="password"
-              value={pass}
-              autoFocus
-              autoComplete="off"
-              maxLength={48}
-              onChange={(event) => setPass(event.target.value)}
-              className="mt-4 w-full rounded-full border border-line bg-sidebar px-4 py-2 text-[13px] outline-none focus:border-line-strong focus:bg-card"
-            />
-            {passError ? <p className="mt-3 text-[13px] text-ember-dark">{localizeBackendText(passError)}</p> : null}
-            <div className="mt-4 flex gap-2">
-              <Button type="submit" disabled={busy || pass.trim().length === 0}>
-                {busy ? t("正在确认") : t("进去")}
-              </Button>
-              <Button variant="quiet" type="button" onClick={() => setAsk(null)}>
-                {t("取消")}
-              </Button>
-            </div>
-          </form>
+                setPassError(null);
+                void openDiscovered(stall.endpointId, stall.title, {
+                  label: stall.label,
+                  blurb: stall.blurb,
+                  password,
+                }).then((opened) => {
+                  if (opened) {
+                    setAsk(null);
+                    return;
+                  }
+                  setPassError(useSession.getState().error ?? "密码不对");
+                });
+              }}
+            >
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
+                    {t("进入 {title}", { title: localizeBackendText(ask.title) })}
+                  </h2>
+                  <p className="mt-2 text-[13px] leading-6 text-muted">
+                    {t("这是私密摊位。广场上的那句话谁都看得见，里面的内容要密码。")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t("关闭")}
+                  onClick={() => setAsk(null)}
+                  className="focus-ring min-touch grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-sidebar"
+                >
+                  <X className="size-4" strokeWidth={1.75} />
+                </button>
+              </div>
+              <input
+                type="password"
+                value={pass}
+                autoFocus
+                autoComplete="off"
+                maxLength={48}
+                onChange={(event) => setPass(event.target.value)}
+                className="focus-ring min-touch mt-4 w-full rounded-2xl border border-line bg-sidebar px-4 text-base sm:text-sm"
+              />
+              {passError ? <p className="mt-3 text-[13px] text-ember-dark">{localizeBackendText(passError)}</p> : null}
+              <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="quiet" type="button" onClick={() => setAsk(null)}>
+                  {t("取消")}
+                </Button>
+                <Button type="submit" disabled={busy || pass.trim().length === 0} className="flex-1 sm:flex-none">
+                  {busy ? t("正在确认") : t("进去")}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       ) : null}
     </section>
@@ -310,7 +338,10 @@ function SortButton({
     <button
       type="button"
       onClick={onClick}
-      className={cn("rounded-full px-2 py-1", active ? "font-medium text-ink" : "hover:text-ink")}
+      className={cn(
+        "focus-ring min-touch rounded-full px-2 py-1 text-xs sm:text-[12px]",
+        active ? "font-medium text-ink" : "hover:text-ink",
+      )}
     >
       {children}
     </button>
@@ -334,7 +365,7 @@ function ViewButton({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "grid size-7 place-items-center rounded-md transition",
+        "focus-ring min-touch grid size-9 place-items-center rounded-md transition sm:size-7",
         active ? "bg-sidebar text-ink" : "text-soft hover:text-ink",
       )}
     >

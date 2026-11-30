@@ -40,7 +40,7 @@ export function GuestPanel({ embedded = false }: { embedded?: boolean }) {
         maxLength={48}
         placeholder={t("这间摊如果写了密码")}
         onChange={(event) => setPassword(event.target.value)}
-        className="w-full rounded-full border border-line bg-paper px-4 py-2 text-sm outline-none focus:border-ember"
+        className="focus-ring min-touch w-full rounded-full border border-line bg-paper px-4 py-2 text-base outline-none focus:border-ember sm:text-sm"
       />
       {rejected ? <p className="text-sm leading-6 text-ember-dark">{rejected}</p> : null}
 

@@ -25,6 +25,21 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // android-post-init: release signing start
+    signingConfigs {
+        create("release") {
+            // Local builds default to the Android debug keystore so the APK is installable.
+            // Production builds should override these with a dedicated release keystore.
+            val keystorePath = System.getenv("POPSTALL_ANDROID_KEYSTORE")
+                ?: "${System.getProperty("user.home")}/.android/debug.keystore"
+            keyAlias = System.getenv("POPSTALL_ANDROID_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword = System.getenv("POPSTALL_ANDROID_KEY_PASSWORD") ?: "android"
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("POPSTALL_ANDROID_KEYSTORE_PASSWORD") ?: "android"
+        }
+    }
+    // android-post-init: release signing end
+
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -39,6 +54,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
             }

@@ -67,6 +67,19 @@ export function StatusCapsule() {
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   const live = Boolean(host);
   const active = Boolean(host || stage);
   const status = routeStatusNote({
@@ -100,7 +113,7 @@ export function StatusCapsule() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition hover:border-line-strong",
+          "focus-ring min-touch inline-flex items-center gap-2 rounded-full border border-line bg-card px-2.5 py-1.5 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition hover:border-line-strong sm:px-3",
           open && "border-line-strong",
         )}
       >
@@ -129,7 +142,7 @@ export function StatusCapsule() {
         <ChevronDown className={cn("size-3.5 text-soft transition", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute top-[calc(100%+8px)] right-0 z-40 w-72 rounded-2xl border border-line bg-card p-3 shadow-[0_16px_40px_rgba(28,25,23,0.12)]">
+        <div className="absolute top-[calc(100%+8px)] right-0 z-40 w-[calc(100vw-2rem)] max-w-72 rounded-2xl border border-line bg-card p-3 shadow-[0_16px_40px_rgba(28,25,23,0.12)] sm:w-72">
           <div className="flex items-start gap-2 px-1">
             <Radio className="mt-0.5 size-4 text-muted" />
             <div className="min-w-0">
@@ -163,7 +176,7 @@ export function StatusCapsule() {
             <button
               type="button"
               onClick={() => void copyShare()}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-[12px] font-medium text-ink hover:bg-sidebar"
+              className="focus-ring min-touch mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3 text-[12px] font-medium text-ink hover:bg-sidebar"
             >
               <Copy className="size-3.5" />
               {t("复制分享码")}

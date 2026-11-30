@@ -44,14 +44,14 @@ export function ToastHost() {
     return null;
   }
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4">
+    <div className="pointer-events-none safe-bottom safe-inline fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4">
       {items.map((item) => (
         <button
           key={item.id}
           type="button"
           onClick={() => dismiss(item.id)}
           className={cn(
-            "toast-enter pointer-events-auto rounded-full border px-4 py-2 text-[13px] shadow-[0_10px_30px_rgba(28,25,23,0.12)]",
+            "toast-enter focus-ring min-touch pointer-events-auto rounded-full border px-4 py-2 text-[13px] shadow-[0_10px_30px_rgba(28,25,23,0.12)]",
             item.tone === "ok"
               ? "border-line bg-card text-ink"
               : "border-ember/20 bg-clay text-ember-dark",

@@ -1,6 +1,6 @@
 import { localizeBackendText, t } from "../../i18n";
-import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { usePlatform } from "../../lib/platform";
 import { helperStatus } from "../../lib/api";
 import { refreshHelpers, switchHelper, useRouteStore } from "../../stores/route";
 import { useSession } from "../../stores/session";
@@ -14,7 +14,8 @@ function shortId(id: string) {
 }
 
 export function HelperDesk() {
-  const desktop = isTauri();
+  const platform = usePlatform();
+  const desktop = platform !== "browser";
   const helpers = useRouteStore((state) => state.helpers);
   const probing = useRouteStore((state) => state.probing);
   const switching = useRouteStore((state) => state.switching);
@@ -38,10 +39,10 @@ export function HelperDesk() {
   }, [desktop, guestId]);
 
   return (
-    <section className="plaza-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-6 py-5">
+    <section className="plaza-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <header>
-          <h2 className="font-serif text-3xl font-medium tracking-tight">{t("互助")}</h2>
+          <h2 className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">{t("互助")}</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
             {t("这里是别人打开「我来当中继」后，本机发现到的帮手。不含 n0 打洞用的公共中继。摊主不能给自己的摊当桥；要加速访问你家的摊，需要第三方帮手。")}
           </p>

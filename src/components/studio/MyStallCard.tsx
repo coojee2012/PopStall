@@ -42,7 +42,7 @@ export function MyStallCard({ active, onOpen }: { active: boolean; onOpen: () =>
         active && "ring-1 ring-ember/30",
       )}
     >
-      <button type="button" onClick={onOpen} className="w-full text-left">
+      <button type="button" onClick={onOpen} className="focus-ring min-touch w-full rounded-xl text-left">
         {host ? (
           <>
             <span className="flex items-center gap-2 text-[11px] font-medium text-pine">

@@ -118,7 +118,7 @@ export function HostPanel() {
       ) : (
         <>
           <div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight">{scan?.folderName ?? t("摆一摊")}</h2>
+            <h2 className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">{scan?.folderName ?? t("摆一摊")}</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
               {scan ? scanSummary(scan) : t("选一个文件夹。里面是什么，就按什么摆出去。")}
             </p>
@@ -128,7 +128,7 @@ export function HostPanel() {
             type="button"
             onClick={() => void chooseFolder()}
             disabled={busy || scanning}
-            className="flex items-center justify-between gap-4 rounded-[1.3rem] border border-dashed border-line bg-paper/80 px-4 py-4 text-left transition hover:border-[#d7b79a] disabled:cursor-wait"
+            className="focus-ring min-touch flex items-center justify-between gap-4 rounded-[1.3rem] border border-dashed border-line bg-paper/80 px-4 py-4 text-left transition hover:border-[#d7b79a] disabled:cursor-wait"
           >
             <span className="min-w-0">
               <span className="block text-xs tracking-wide text-muted">{t("文件夹")}</span>
@@ -157,7 +157,7 @@ export function HostPanel() {
                     aria-checked={folderChoice === option.id}
                     onClick={() => setChoice(option.id)}
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm transition",
+                      "focus-ring min-touch rounded-full border px-3 py-1.5 text-sm transition",
                       folderChoice === option.id ? "border-ink bg-ink text-paper" : "border-line bg-card text-ink hover:border-[#d7b79a]",
                     )}
                   >
@@ -205,7 +205,7 @@ export function HostPanel() {
               setAppMode(true);
               setChoice("app");
             }}
-            className="rounded-2xl border border-dashed border-line-strong bg-card/80 px-4 py-3 text-left transition hover:border-ember/40 hover:bg-clay/40"
+            className="focus-ring min-touch rounded-2xl border border-dashed border-line-strong bg-card/80 px-4 py-3 text-left transition hover:border-ember/40 hover:bg-clay/40"
           >
             <span className="block text-[13px] font-medium text-ink">{t("有后端 API？转发本机端口")}</span>
             <span className="mt-1 block text-[12px] leading-5 text-muted">
@@ -248,7 +248,7 @@ function AppSetup({
   return (
     <>
       <div>
-        <h2 className="font-serif text-3xl font-medium tracking-tight">{t("转发本机端口")}</h2>
+        <h2 className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">{t("转发本机端口")}</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
           {t("本机先跑完整站点（前端 + API），再填监听端口。页面、同源接口、WebSocket 都会经闪摊加密转给访客。")}
         </p>
@@ -268,14 +268,14 @@ function AppSetup({
           inputMode="numeric"
           aria-label={t("端口")}
           onChange={(event) => onPort(event.target.value)}
-          className="w-24 rounded-full border border-line bg-card px-3 py-2 text-center text-ink outline-none focus:border-ember"
+          className="focus-ring min-touch w-24 rounded-full border border-line bg-card px-3 text-center text-base text-ink sm:text-sm"
         />
       </label>
       <Button className="w-full py-2.5" onClick={onStart} disabled={busy}>
         {busy ? t("正在开张") : t("开始转发")}
       </Button>
       <OptionalFields open={more} blurb={blurb} password={password} onToggle={onToggleMore} onBlurb={onBlurb} onPassword={onPassword} />
-      <button type="button" onClick={onBack} className="self-start text-sm text-muted hover:text-ink">
+      <button type="button" onClick={onBack} className="focus-ring min-touch self-start rounded-lg px-2 text-sm text-muted hover:text-ink">
         {t("改回选择文件夹")}
       </button>
     </>
@@ -299,7 +299,7 @@ function OptionalFields({
 }) {
   return (
     <div>
-      <button type="button" onClick={onToggle} className="text-sm text-ember-dark">
+      <button type="button" onClick={onToggle} className="focus-ring min-touch text-sm font-medium text-ember-dark">
         {open ? t("收起一句话和密码") : t("给广场写一句，或设个密码")}
       </button>
       {open ? (
@@ -315,7 +315,7 @@ function OptionalFields({
               rows={2}
               placeholder={t("别人按这里的词找你，比如：爵士、夜里、民谣")}
               onChange={(event) => onBlurb(event.target.value)}
-              className="mt-2 w-full resize-none rounded-[1.1rem] border border-line bg-paper px-4 py-3 text-sm leading-6 outline-none focus:border-ember"
+              className="focus-ring min-touch mt-2 w-full resize-none rounded-[1.1rem] border border-line bg-paper px-4 py-3 text-base leading-6 sm:text-sm"
             />
           </label>
           <label className="block">
@@ -327,7 +327,7 @@ function OptionalFields({
               maxLength={48}
               placeholder={t("留空就是公开摊")}
               onChange={(event) => onPassword(event.target.value)}
-              className="mt-2 w-full rounded-full border border-line bg-paper px-4 py-2 text-sm outline-none focus:border-ember"
+              className="focus-ring min-touch mt-2 w-full rounded-full border border-line bg-paper px-4 text-base sm:text-sm"
             />
             <span className="mt-2 block text-xs leading-5 text-muted">{t("广场上仍看得见摊名和那句话。密码别写进那句话里。")}</span>
           </label>
@@ -457,8 +457,8 @@ function LiveStall({
         {copyError ? <p className="text-xs text-ember-dark">{t("{error}，可以展开分享码手动复制。", { error: localizeBackendText(copyError) })}</p> : null}
 
       <details className="rounded-[1.1rem] border border-line bg-paper px-4 py-3">
-        <summary className="cursor-pointer text-sm text-muted">{t("查看分享码")}</summary>
-        <textarea readOnly className="mt-3 min-h-24 w-full resize-y bg-transparent font-mono text-[11px] leading-5 text-ink outline-none" value={shareCode} />
+        <summary className="focus-ring min-touch cursor-pointer rounded-lg text-sm text-muted">{t("查看分享码")}</summary>
+        <textarea readOnly className="focus-ring min-touch mt-3 min-h-24 w-full resize-y bg-transparent font-mono text-[11px] leading-5 text-ink" value={shareCode} />
         {!folderSnapshot ? <p className="mt-1 break-all font-mono text-[11px] text-muted">{endpointId}</p> : null}
       </details>
 

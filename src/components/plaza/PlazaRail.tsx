@@ -25,7 +25,7 @@ export function PlazaRail({
         <button
           type="button"
           onClick={() => onOpenStall?.()}
-          className="mt-3 text-[12px] font-medium text-ink underline-offset-2 hover:underline"
+          className="focus-ring min-touch mt-3 rounded-lg px-2 text-xs font-medium text-ink underline-offset-2 hover:underline sm:text-[12px]"
         >
           {t("去顶栏开摊 →")}
         </button>
@@ -43,7 +43,7 @@ export function PlazaRail({
                 <button
                   type="button"
                   onClick={() => onPickKind(id)}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] text-ink transition hover:bg-sidebar"
+                  className="focus-ring min-touch flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] text-ink transition hover:bg-sidebar"
                 >
                   <span className={cn("grid size-7 place-items-center rounded-lg", meta.wash)}>
                     <Icon className="size-3.5" strokeWidth={1.75} />
@@ -67,7 +67,7 @@ export function PlazaRail({
                   disabled={!row.live}
                   onClick={row.onOpen}
                   className={cn(
-                    "w-full truncate rounded-xl px-2 py-1.5 text-left text-[13px] transition",
+                    "focus-ring min-touch w-full truncate rounded-xl px-2 py-1.5 text-left text-[13px] transition",
                     row.live
                       ? "text-ink hover:bg-sidebar"
                       : "cursor-default text-soft",
