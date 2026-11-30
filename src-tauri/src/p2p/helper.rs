@@ -32,6 +32,7 @@ const PATH_WAIT: Duration = Duration::from_secs(3);
 const HELPER_DIAL: Duration = Duration::from_secs(8);
 /// Hard timeout for IP-only dials (no relay, no path-upgrade wait).
 const IP_ONLY_DIAL: Duration = Duration::from_secs(6);
+const HELPER_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
 const HOST_DIAL: Duration = Duration::from_secs(20);
 const RENDEZVOUS_WAIT: Duration = Duration::from_secs(12);
 /// Guest waits for helper hello-ack through rendezvous or fallback dial.
@@ -148,6 +149,7 @@ pub struct HelperStatus {
     pub listen_port: Option<u16>,
     /// Ports this process is actually bound to right now.
     pub bound_ports: Vec<u16>,
+    pub public_dial_addrs: Vec<String>,
     pub port_note: String,
 }
 
@@ -246,6 +248,8 @@ impl HelperBook {
 #[derive(Clone)]
 pub struct HelperHub {
     enabled: watch::Sender<bool>,
+    shutdown: watch::Sender<bool>,
+    shutdown_done: Arc<Mutex<Option<oneshot::Receiver<()>>>>,
     hosting: watch::Sender<bool>,
     limit_bps: Arc<AtomicU32>,
     /// 0 means ephemeral / unset.
@@ -273,6 +277,8 @@ impl HelperHub {
         let offers = self.book.list(self.endpoint.id()).await.len();
         let listen_port = stored_listen_port(&self.listen_port);
         let bound_ports = bound_udp_ports(&self.endpoint);
+        let dial_addrs = public_dial_addrs(&self.endpoint, listen_port);
+        let public_dial_addrs = public_dial_addr_labels(&dial_addrs);
         let (capable, reach_note) =
             reach_snapshot(&self.endpoint, &self.routes, listen_port, &bound_ports);
         let port_note = port_status_note(listen_port, &bound_ports);
@@ -287,6 +293,7 @@ impl HelperHub {
             netdebug_path: crate::netdebug::path_string(),
             listen_port,
             bound_ports,
+            public_dial_addrs,
             port_note,
         }
     }
@@ -370,6 +377,24 @@ impl HelperHub {
         }
         let _ = self.enabled.send(enabled);
         Ok(())
+    }
+
+    pub async fn shutdown(&self) {
+        if self.shutdown.send(true).is_err() {
+            return;
+        }
+        if self.enabled.send(false).is_err() {
+            tracing::warn!("互助中继关闭通知失败：状态监听已断开");
+        }
+        let Some(done) = self.shutdown_done.lock().await.take() else {
+            return;
+        };
+        if tokio::time::timeout(HELPER_SHUTDOWN_TIMEOUT, done)
+            .await
+            .is_err()
+        {
+            tracing::warn!("互助中继退出等待超时");
+        }
     }
 
     pub fn book(&self) -> HelperBook {
@@ -689,6 +714,8 @@ pub fn start_with_policy(
     policy: Arc<dyn HelperPolicy>,
 ) -> HelperHub {
     let (enabled, _) = watch::channel(false);
+    let (shutdown, shutdown_rx) = watch::channel(false);
+    let (shutdown_done_tx, shutdown_done_rx) = oneshot::channel();
     let (hosting, _) = watch::channel(false);
     let (invite_tx, invite_rx) = mpsc::channel::<HostInvite>(32);
     let limit_bps = Arc::new(AtomicU32::new(DEFAULT_LIMIT_BPS));
@@ -700,6 +727,8 @@ pub fn start_with_policy(
     let rendezvous = RendezvousBook::default();
     let hub = HelperHub {
         enabled: enabled.clone(),
+        shutdown,
+        shutdown_done: Arc::new(Mutex::new(Some(shutdown_done_rx))),
         hosting: hosting.clone(),
         limit_bps: limit_bps.clone(),
         listen_port: listen_port.clone(),
@@ -721,12 +750,24 @@ pub fn start_with_policy(
     let secret = endpoint.secret_key().clone();
     let self_id = endpoint.id();
     tokio::spawn(async move {
-        let _ = wait_relay(&endpoint, Duration::from_secs(15)).await;
+        let mut startup_shutdown = shutdown_rx.clone();
+        tokio::select! {
+            _ = wait_relay(&endpoint, Duration::from_secs(15)) => {}
+            _ = startup_shutdown.changed() => {
+                if *startup_shutdown.borrow_and_update() {
+                    if shutdown_done_tx.send(()).is_err() {
+                        tracing::debug!("互助中继退出观察者已断开");
+                    }
+                    return;
+                }
+            }
+        }
         serve_gossip(
             gossip,
             plaza,
             secret,
             enabled,
+            shutdown_rx,
             hosting,
             invite_rx,
             limit_bps,
@@ -739,6 +780,9 @@ pub fn start_with_policy(
             self_id,
         )
         .await;
+        if shutdown_done_tx.send(()).is_err() {
+            tracing::debug!("互助中继退出观察者已断开");
+        }
     });
     hub
 }
@@ -748,6 +792,7 @@ async fn serve_gossip(
     plaza: Plaza,
     secret: SecretKey,
     enabled: watch::Sender<bool>,
+    mut shutdown_rx: watch::Receiver<bool>,
     hosting: watch::Sender<bool>,
     mut invite_rx: mpsc::Receiver<HostInvite>,
     limit_bps: Arc<AtomicU32>,
@@ -796,14 +841,26 @@ async fn serve_gossip(
                     if changed.is_err() {
                         return;
                     }
-                    let on = *enabled_rx.borrow();
+                    let on = *enabled_rx.borrow_and_update();
                     if on {
                         refresh_helper_peers(&sender, &plaza).await;
                         broadcast_open(&sender, &secret, &limit_bps, &listen_port, &active, &endpoint).await;
                         was_on = true;
                     } else if was_on {
-                        let _ = sender.broadcast(Bytes::from(encode_bye(&secret))).await;
+                        broadcast_bye(&sender, &secret).await;
                         was_on = false;
+                    }
+                }
+                changed = shutdown_rx.changed() => {
+                    if changed.is_err() {
+                        return;
+                    }
+                    if *shutdown_rx.borrow_and_update() {
+                        let helper_on = was_on || *enabled_rx.borrow_and_update();
+                        if helper_on {
+                            broadcast_bye(&sender, &secret).await;
+                        }
+                        return;
                     }
                 }
                 Some(invite) = invite_rx.recv() => {
@@ -822,7 +879,9 @@ async fn serve_gossip(
                         let bound = bound_udp_ports(&endpoint);
                         if !reachability_ok(&endpoint, &routes, port, &bound) {
                             tracing::info!("互助中继已关闭：当前直连不到这台机器");
-                            let _ = enabled.send(false);
+                            if enabled.send(false).is_err() {
+                                tracing::warn!("互助中继自动关闭通知失败：状态监听已断开");
+                            }
                             continue;
                         }
                         broadcast_open(&sender, &secret, &limit_bps, &listen_port, &active, &endpoint).await;
@@ -927,6 +986,13 @@ async fn broadcast_open(
     match sender.broadcast(Bytes::from(bytes)).await {
         Ok(()) => tracing::info!(?addrs, ?relays, "已广播互助中继"),
         Err(err) => tracing::warn!(?err, "互助中继广播失败"),
+    }
+}
+
+async fn broadcast_bye(sender: &GossipSender, secret: &SecretKey) {
+    match sender.broadcast(Bytes::from(encode_bye(secret))).await {
+        Ok(()) => tracing::info!("已广播互助中继关闭"),
+        Err(err) => tracing::warn!(?err, "互助中继关闭广播失败"),
     }
 }
 
@@ -1337,6 +1403,14 @@ fn is_globally_reachable_ip(ip: IpAddr) -> bool {
 /// Public IP:port pairs peers should dial (optionally forcing the forwarded port).
 pub(crate) fn public_dial_addrs(endpoint: &Endpoint, force_port: Option<u16>) -> Vec<SocketAddr> {
     dialable_addrs(endpoint, force_port)
+}
+
+fn public_dial_addr_labels(addrs: &[SocketAddr]) -> Vec<String> {
+    addrs
+        .iter()
+        .filter(|socket| is_globally_reachable_ip(socket.ip()))
+        .map(|socket| socket.to_string())
+        .collect()
 }
 
 pub(crate) fn connection_is_direct(connection: &Connection) -> bool {
@@ -2795,6 +2869,50 @@ mod tests {
         assert!(is_globally_reachable_ip(
             "2001:4860:4860::8888".parse().unwrap()
         ));
+    }
+
+    #[test]
+    fn helper_status_serializes_public_dial_addrs_key() {
+        let status = HelperStatus {
+            enabled: false,
+            limit_bps: DEFAULT_LIMIT_BPS,
+            active: 0,
+            offers: 0,
+            via_helper: false,
+            capable: false,
+            reach_note: String::new(),
+            netdebug_path: String::new(),
+            listen_port: None,
+            bound_ports: Vec::new(),
+            public_dial_addrs: vec!["1.2.3.4:4000".to_string()],
+            port_note: String::new(),
+        };
+        let json = serde_json::to_value(status).expect("status serializes");
+        assert_eq!(
+            json["publicDialAddrs"],
+            serde_json::json!(["1.2.3.4:4000"])
+        );
+        assert!(json.get("public_dial_addrs").is_none());
+    }
+
+    #[test]
+    fn public_dial_addr_labels_drop_private_addresses() {
+        let addrs = [
+            "127.0.0.1:4000".parse::<SocketAddr>().unwrap(),
+            "10.0.0.2:4000".parse().unwrap(),
+            "192.168.1.9:4000".parse().unwrap(),
+            "169.254.1.1:4000".parse().unwrap(),
+            "[fd12::1]:4000".parse().unwrap(),
+            "1.2.3.4:4000".parse().unwrap(),
+            "[2001:4860:4860::8888]:4000".parse().unwrap(),
+        ];
+        assert_eq!(
+            public_dial_addr_labels(&addrs),
+            vec![
+                "1.2.3.4:4000".to_string(),
+                "[2001:4860:4860::8888]:4000".to_string()
+            ]
+        );
     }
 
     #[tokio::test]

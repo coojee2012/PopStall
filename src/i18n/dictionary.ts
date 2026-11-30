@@ -348,6 +348,8 @@ export const EN: Record<string, string> = {
   "开摊后这里会出现分享码与实时速率。": "After hosting, the share code and live rates appear here.",
   "快速开摊": "Quick host",
   "我来当中继": "Be a relay",
+  "公网拨号地址：": "Public dial address:",
+  "未检测到公网地址，当前可继续走中继": "No public dial address; relay remains available.",
   "我的摊位": "My stall",
   "我要摆摊": "Host",
   "打开后，别人卡在慢公共中继时，可以把密文流量经你转发。默认限速 1 MB/s。若路由器做了 UDP 端口转发，在下方填同一端口；改端口后需重启闪摊才会真正监听。":

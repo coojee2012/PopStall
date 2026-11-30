@@ -94,6 +94,7 @@ export type HelperStatus = {
   netdebugPath?: string;
   listenPort?: number | null;
   boundPorts?: number[];
+  publicDialAddrs: string[];
   portNote?: string;
   pathTrust?: PathTrustValue;
   digestVerified?: boolean | null;

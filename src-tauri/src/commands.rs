@@ -212,6 +212,7 @@ pub async fn helper_status(
             netdebug_path: crate::netdebug::path_string(),
             listen_port: None,
             bound_ports: Vec::new(),
+            public_dial_addrs: Vec::new(),
             port_note: String::new(),
         });
     };

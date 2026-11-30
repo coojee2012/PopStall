@@ -8,7 +8,10 @@ mod server;
 mod state;
 mod storage;
 
-use tauri::Manager;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use tauri::{Manager, RunEvent};
 
 use crate::state::AppState;
 
@@ -21,7 +24,8 @@ pub fn run() {
         )
         .try_init();
 
-    tauri::Builder::default()
+    let exit_handled = Arc::new(AtomicBool::new(false));
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -68,6 +72,37 @@ pub fn run() {
             commands::place_stage_bounds,
             commands::close_stage
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(move |app, event| match event {
+        RunEvent::ExitRequested { api, code, .. } => {
+            if code == Some(tauri::RESTART_EXIT_CODE) {
+                return;
+            }
+            if exit_handled.swap(true, Ordering::AcqRel) {
+                return;
+            }
+            api.prevent_exit();
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Some(node) = app.state::<AppState>().started_node() {
+                    node.shutdown_helper().await;
+                }
+                app.exit(0);
+            });
+        }
+        RunEvent::Exit => {
+            if exit_handled.swap(true, Ordering::AcqRel) {
+                return;
+            }
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Some(node) = app.state::<AppState>().started_node() {
+                    node.shutdown_helper().await;
+                }
+            });
+        }
+        _ => {}
+    });
 }

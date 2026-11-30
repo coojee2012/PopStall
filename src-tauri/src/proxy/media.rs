@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
@@ -13,9 +14,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Mutex, Notify, watch};
 
 use crate::p2p::integrity::{IntegrityDigest, MerkleProof, MerkleRoot};
+use crate::p2p::retry::{
+    BackoffConfig, Sleeper, TokioSleeper, retry_with_backoff_with, with_deadline,
+};
 use crate::p2p::{
-    GuestLink, Method, RequestFrame, Traffic, encode_request, open_guest_stream,
-    read_response_head_any, verify_response_body,
+    DecodedResponseHeadAny, GuestLink, GuestReader, GuestWriter, Method, RequestFrame, Traffic,
+    encode_request, open_guest_stream, read_response_head_any, verify_response_body,
 };
 use crate::security::MAX_MEDIA_BYTES;
 
@@ -38,6 +42,31 @@ pub struct MediaHub {
 const PRIMING: u64 = 256 * 1024;
 /// Max bytes returned in one HTTP response (keeps waits short; player re-Ranges).
 const SLICE: u64 = 1024 * 1024;
+
+/// Setup deadlines mirror the catalog proxy. Only open/write/head are bounded
+/// and retried; the media body keeps its own streaming loop.
+const STREAM_OPEN_TIMEOUT: Duration = Duration::from_secs(10);
+const REQUEST_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+const RESPONSE_HEAD_TIMEOUT: Duration = Duration::from_secs(15);
+
+#[derive(Debug, Clone, Copy)]
+struct MediaSetupConfig {
+    backoff: BackoffConfig,
+    stream_open: Duration,
+    request_write: Duration,
+    response_head: Duration,
+}
+
+impl Default for MediaSetupConfig {
+    fn default() -> Self {
+        Self {
+            backoff: BackoffConfig::default(),
+            stream_open: STREAM_OPEN_TIMEOUT,
+            request_write: REQUEST_WRITE_TIMEOUT,
+            response_head: RESPONSE_HEAD_TIMEOUT,
+        }
+    }
+}
 
 struct HubInner {
     slots: Mutex<Vec<Arc<MediaSlot>>>,
@@ -743,7 +772,9 @@ async fn pump(
         let expected = head_digest.or(fetch.expected_digest);
         if let Some(expected) = expected {
             fetch.traffic.record_digest_check();
-            let actual = IntegrityDigest::hash_file(&slot.path).await?;
+            let actual = IntegrityDigest::hash_file(&slot.path)
+                .await
+                .map_err(|err| anyhow::anyhow!("计算影音摘要失败: {err:?}"))?;
             if actual != expected {
                 fetch.traffic.record_digest_failure();
                 if attempt == 0 {
@@ -758,19 +789,58 @@ async fn pump(
     Ok(())
 }
 
+async fn open_media_request<S, O, FutOpen, H, FutHead>(
+    config: MediaSetupConfig,
+    sleeper: S,
+    frame: Vec<u8>,
+    traffic: &Arc<Traffic>,
+    open: O,
+    read_head: H,
+) -> anyhow::Result<(GuestReader, DecodedResponseHeadAny)>
+where
+    S: Sleeper,
+    O: Fn() -> FutOpen,
+    FutOpen: Future<Output = anyhow::Result<(GuestWriter, GuestReader)>>,
+    H: Fn(GuestReader) -> FutHead,
+    FutHead: Future<Output = anyhow::Result<(GuestReader, DecodedResponseHeadAny)>>,
+{
+    retry_with_backoff_with(config.backoff, sleeper, |attempt| {
+        let frame = frame.clone();
+        let traffic = Arc::clone(traffic);
+        let open = &open;
+        let read_head = &read_head;
+        async move {
+            if attempt > 1 {
+                traffic.record_retry();
+            }
+            let (mut send, recv) = with_deadline(config.stream_open, open())
+                .await
+                .map_err(|err| anyhow::anyhow!("打开影音流失败: {err:?}"))?;
+            with_deadline(config.request_write, async {
+                send.write_all(&frame)
+                    .await
+                    .map_err(|err| anyhow::anyhow!("发送影音请求失败: {err}"))?;
+                send.shutdown()
+                    .await
+                    .map_err(|err| anyhow::anyhow!("结束影音请求失败: {err:?}"))
+            })
+            .await?;
+            let (recv, head) = with_deadline(config.response_head, read_head(recv))
+                .await
+                .map_err(|err| anyhow::anyhow!("读取影音响应头失败: {err:?}"))?;
+            Ok::<_, anyhow::Error>((recv, head))
+        }
+    })
+    .await
+    .map_err(|err| anyhow::anyhow!("{err}"))
+}
+
 async fn pump_once(
     slot: &MediaSlot,
     fetch: &MediaFetch,
     cancel: &mut watch::Receiver<bool>,
     attempt: u8,
 ) -> anyhow::Result<Option<IntegrityDigest>> {
-    let (mut send, mut recv) = open_guest_stream(
-        &fetch.link.connection,
-        &fetch.link.trust,
-        &fetch.link.secret,
-    )
-    .await
-    .map_err(|err| anyhow::anyhow!("打开影音流失败: {err:?}"))?;
     let frame = encode_request(&RequestFrame {
         method: Method::Get,
         target: slot.target.clone(),
@@ -788,11 +858,24 @@ async fn pump_once(
     *slot.store.lock().unwrap_or_else(|err| err.into_inner()) = Some(cache);
 
     fetch.traffic.record_sent(frame.len() as u64);
-    send.write_all(&frame).await?;
-    send.shutdown()
-        .await
-        .map_err(|err| anyhow::anyhow!("结束影音请求失败: {err:?}"))?;
-    let head = read_response_head_any(&mut recv).await?;
+    let (mut recv, head) = open_media_request(
+        MediaSetupConfig::default(),
+        TokioSleeper,
+        frame,
+        &fetch.traffic,
+        || {
+            open_guest_stream(
+                &fetch.link.connection,
+                &fetch.link.trust,
+                &fetch.link.secret,
+            )
+        },
+        |mut recv| async move {
+            let head = read_response_head_any(&mut recv).await?;
+            Ok::<_, anyhow::Error>((recv, head))
+        },
+    )
+    .await?;
     if head.status() == 401 {
         let mut message = Vec::new();
         recv.take(256)
@@ -841,7 +924,9 @@ async fn pump_once(
                 }
                 continue;
             }
-            result = &mut read => result?,
+            result = &mut read => {
+                result.map_err(|err| anyhow::anyhow!("读取影音正文失败: {err}"))?
+            }
         };
         if size == 0 {
             break;
@@ -1223,15 +1308,22 @@ fn plain(status: StatusCode, message: &str) -> Response {
 mod tests {
     use std::io::{Read, Seek};
     use std::path::PathBuf;
-    use std::sync::atomic::Ordering;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    use tokio::io::duplex;
 
     use super::{
-        ByteRange, IntegrityDigest, MEDIA_FILE_SEQ, MerkleRoot, PRIMING, RangeProof,
-        RangeVerification, SLICE, is_media_target, media_slot_key, parse_byte_range,
+        ByteRange, DecodedResponseHeadAny, GuestReader, GuestWriter, IntegrityDigest,
+        MEDIA_FILE_SEQ, MediaSetupConfig, MerkleRoot, PRIMING, RangeProof, RangeVerification,
+        SLICE, Traffic, is_media_target, media_slot_key, open_media_request, parse_byte_range,
         parse_content_range, priming_end, slice_end, truncate_cache, verify_range_slice,
         verify_range_slice_with_proof,
     };
+    use crate::p2p::DecodedResponseHead;
     use crate::p2p::integrity::{MERKLE_CHUNK_SIZE, MerkleTree};
+    use crate::p2p::retry::Sleeper;
 
     #[test]
     fn recognizes_audio_and_video_names() {
@@ -1479,5 +1571,151 @@ mod tests {
             .is_err()
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[derive(Default)]
+    struct RecordingSleeper {
+        delays: std::sync::Mutex<Vec<Duration>>,
+    }
+
+    impl RecordingSleeper {
+        fn delays(&self) -> Vec<Duration> {
+            self.delays.lock().expect("sleeper lock").clone()
+        }
+    }
+
+    impl Sleeper for RecordingSleeper {
+        async fn sleep(&self, duration: Duration) {
+            self.delays.lock().expect("sleeper lock").push(duration);
+        }
+    }
+
+    fn media_head() -> DecodedResponseHeadAny {
+        DecodedResponseHeadAny::Plain(DecodedResponseHead {
+            status: 200,
+            content_type: "audio/mpeg".into(),
+            content_length: Some(4),
+            content_range: None,
+            accept_ranges: false,
+        })
+    }
+
+    fn expected_backoff() -> Vec<Duration> {
+        vec![Duration::from_millis(200), Duration::from_millis(400)]
+    }
+
+    #[tokio::test]
+    async fn media_setup_retries_three_times_and_succeeds_on_third_attempt() {
+        let sleeper = RecordingSleeper::default();
+        let attempts = AtomicU32::new(0);
+        let traffic = Arc::new(Traffic::default());
+        let opener = || {
+            let attempt = attempts.fetch_add(1, Ordering::Relaxed) + 1;
+            async move {
+                if attempt < 3 {
+                    return Err(anyhow::anyhow!("open boom {attempt}"));
+                }
+                let (writer, reader) = duplex(1024);
+                Ok::<_, anyhow::Error>((
+                    Box::new(writer) as GuestWriter,
+                    Box::new(reader) as GuestReader,
+                ))
+            }
+        };
+        let head_reader = |reader| async move { Ok::<_, anyhow::Error>((reader, media_head())) };
+
+        let (_, head) = open_media_request(
+            MediaSetupConfig::default(),
+            &sleeper,
+            b"request".to_vec(),
+            &traffic,
+            opener,
+            head_reader,
+        )
+        .await
+        .expect("third attempt should open");
+
+        assert_eq!(attempts.load(Ordering::Relaxed), 3);
+        assert_eq!(sleeper.delays(), expected_backoff());
+        assert_eq!(head.status(), 200);
+    }
+
+    #[tokio::test]
+    async fn media_setup_exhausts_three_attempts_and_keeps_open_error_text() {
+        let sleeper = RecordingSleeper::default();
+        let attempts = AtomicU32::new(0);
+        let traffic = Arc::new(Traffic::default());
+        let opener = || {
+            let attempt = attempts.fetch_add(1, Ordering::Relaxed) + 1;
+            async move { Err::<(GuestWriter, GuestReader), _>(anyhow::anyhow!("open boom {attempt}")) }
+        };
+        let head_reader = |reader| async move { Ok::<_, anyhow::Error>((reader, media_head())) };
+
+        let result = open_media_request(
+            MediaSetupConfig::default(),
+            &sleeper,
+            b"request".to_vec(),
+            &traffic,
+            opener,
+            head_reader,
+        )
+        .await;
+        let err = match result {
+            Ok(_) => panic!("all three attempts should fail"),
+            Err(err) => err,
+        };
+        let text = format!("{err:#}");
+        assert!(text.contains("retry exhausted after 3 attempts"), "{text}");
+        assert!(text.contains("打开影音流失败"), "{text}");
+        assert!(text.contains("open boom 3"), "{text}");
+        assert_eq!(attempts.load(Ordering::Relaxed), 3);
+        assert_eq!(sleeper.delays(), expected_backoff());
+    }
+
+    #[tokio::test]
+    async fn media_setup_bounds_hanging_head_read_by_injected_deadline() {
+        let sleeper = RecordingSleeper::default();
+        let attempts = AtomicU32::new(0);
+        let traffic = Arc::new(Traffic::default());
+        let config = MediaSetupConfig {
+            response_head: Duration::from_millis(1),
+            ..MediaSetupConfig::default()
+        };
+        let opener = || {
+            attempts.fetch_add(1, Ordering::Relaxed);
+            async {
+                let (writer, reader) = duplex(1024);
+                Ok::<_, anyhow::Error>((
+                    Box::new(writer) as GuestWriter,
+                    Box::new(reader) as GuestReader,
+                ))
+            }
+        };
+        let head_reader = |_reader| async {
+            std::future::pending::<anyhow::Result<(GuestReader, DecodedResponseHeadAny)>>().await
+        };
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(1),
+            open_media_request(
+                config,
+                &sleeper,
+                b"request".to_vec(),
+                &traffic,
+                opener,
+                head_reader,
+            ),
+        )
+        .await
+        .expect("media setup must not hang past the injected deadline");
+        let err = match result {
+            Ok(_) => panic!("hanging head read should time out"),
+            Err(err) => err,
+        };
+        let text = format!("{err:#}");
+        assert!(text.contains("读取影音响应头失败"), "{text}");
+        assert!(text.contains("operation timed out after 1ms"), "{text}");
+        assert_eq!(attempts.load(Ordering::Relaxed), 3);
+        assert_eq!(sleeper.delays(), expected_backoff());
     }
 }

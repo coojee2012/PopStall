@@ -67,6 +67,7 @@ export function HelperRelayCard() {
   const [listenPort, setListenPort] = useState("");
   const [portNote, setPortNote] = useState("");
   const [boundPorts, setBoundPorts] = useState<number[]>([]);
+  const [publicDialAddrs, setPublicDialAddrs] = useState<string[]>([]);
   const [active, setActive] = useState(0);
   const [capable, setCapable] = useState(false);
   const [reachNote, setReachNote] = useState("正在看这台机器能不能被直连…");
@@ -95,6 +96,7 @@ export function HelperRelayCard() {
     setReachNote(status.reachNote);
     setPortNote(status.portNote ?? "");
     setBoundPorts(status.boundPorts ?? []);
+    setPublicDialAddrs(status.publicDialAddrs ?? []);
     if (status.listenPort != null && status.listenPort > 0) {
       setListenPort(String(status.listenPort));
     }
@@ -119,20 +121,13 @@ export function HelperRelayCard() {
           setProblem(errorMessage(error));
           port = null;
         }
-        const status = await api.helperSet(pref.enabled, pref.limitBps, port);
+        const status = await api.helperSet(false, pref.limitBps, port);
         syncStatus(status);
         savePref({
-          enabled: status.enabled,
+          enabled: false,
           limitBps: status.limitBps,
           listenPort: status.listenPort ? String(status.listenPort) : pref.listenPort,
         });
-        if (pref.enabled && !status.enabled) {
-          savePref({
-            enabled: false,
-            limitBps: status.limitBps,
-            listenPort: status.listenPort ? String(status.listenPort) : pref.listenPort,
-          });
-        }
       } catch (error) {
         setEnabled(false);
         savePref({ enabled: false, limitBps: pref.limitBps, listenPort: pref.listenPort });
@@ -274,6 +269,16 @@ export function HelperRelayCard() {
           {portNote ? <p className="text-xs leading-5 text-muted">{localizeBackendText(portNote)}</p> : null}
           {boundPorts.length > 0 ? (
             <p className="font-mono text-[11px] text-muted">{t("当前监听：{ports}", { ports: boundPorts.join(" / ") })}</p>
+          ) : null}
+          {desktop ? (
+            publicDialAddrs.length > 0 ? (
+              <p className="break-all font-mono text-[11px] leading-5 text-muted">
+                {t("公网拨号地址：")}
+                {publicDialAddrs.join(" / ")}
+              </p>
+            ) : (
+              <p className="text-[11px] leading-5 text-muted">{t("未检测到公网地址，当前可继续走中继")}</p>
+            )
           ) : null}
         </label>
 

@@ -212,8 +212,15 @@ impl Node {
                 netdebug_path: crate::netdebug::path_string(),
                 listen_port: None,
                 bound_ports: Vec::new(),
+                public_dial_addrs: Vec::new(),
                 port_note: String::new(),
             },
+        }
+    }
+
+    pub async fn shutdown_helper(&self) {
+        if let Some(helper) = &self.helper {
+            helper.shutdown().await;
         }
     }
 
