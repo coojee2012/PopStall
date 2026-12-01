@@ -237,3 +237,91 @@ export const useSession = create<SessionState>((set, get) => ({
     }
   },
 }));
+
+/**
+ * Android StageActivity lives above MainActivity. System back finishes the activity
+ * without clearing React `stage`, leaving the empty Stage chrome. When MainActivity
+ * resumes, consume the native pending dismiss and tear down like「返回广场」.
+ */
+export function startAndroidStageBridge(): () => void {
+  let alive = true;
+  let armed = false;
+  let checking = false;
+  let unlistenResume: (() => void) | undefined;
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  const clearRetries = () => {
+    for (const timer of retryTimers) {
+      clearTimeout(timer);
+    }
+    retryTimers.clear();
+  };
+
+  const sync = () => {
+    if (!alive || !armed || checking) {
+      return;
+    }
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
+    if (!useSession.getState().stage) {
+      return;
+    }
+    checking = true;
+    void (async () => {
+      try {
+        const label = await api.takeAndroidStageDismiss();
+        if (!alive || !label) {
+          return;
+        }
+        if (useSession.getState().stage) {
+          await useSession.getState().closeStage();
+        }
+      } catch {
+        // Desktop builds / missing plugin — ignore.
+      } finally {
+        checking = false;
+      }
+    })();
+  };
+
+  /** Resume can beat StageActivity.onDestroy; retry a few times after focus returns. */
+  const syncSoon = () => {
+    sync();
+    for (const ms of [40, 120, 320]) {
+      const timer = setTimeout(() => {
+        retryTimers.delete(timer);
+        sync();
+      }, ms);
+      retryTimers.add(timer);
+    }
+  };
+
+  void (async () => {
+    if ((await api.getAppPlatform()) !== "android" || !alive) {
+      return;
+    }
+    armed = true;
+    document.addEventListener("visibilitychange", syncSoon);
+    window.addEventListener("focus", syncSoon);
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      unlistenResume = await getCurrentWindow().listen("tauri://resumed", () => {
+        syncSoon();
+      });
+    } catch {
+      // Window plugin unavailable — visibility/focus still cover most OEMs.
+    }
+    syncSoon();
+  })();
+
+  return () => {
+    alive = false;
+    clearRetries();
+    if (armed) {
+      document.removeEventListener("visibilitychange", syncSoon);
+      window.removeEventListener("focus", syncSoon);
+    }
+    unlistenResume?.();
+  };
+}

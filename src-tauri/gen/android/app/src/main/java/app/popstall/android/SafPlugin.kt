@@ -16,6 +16,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 private const val MAX_SNAPSHOT_DEPTH = 8
 private const val MAX_SNAPSHOT_FILES = 5000
@@ -55,6 +56,31 @@ class SafPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(CloseStageArgs::class.java)
         StageActivity.close(args.label.takeIf { it.isNotEmpty() })
         invoke.resolve()
+    }
+
+    /** Consume a user-back dismiss so Rust/JS can clear the empty Stage shell. */
+    @Command
+    fun takeStageDismiss(invoke: Invoke) {
+        val label = pendingUserDismiss.getAndSet(null)
+        val payload = JSObject()
+        if (!label.isNullOrEmpty()) {
+            payload.put("label", label)
+        }
+        invoke.resolve(payload)
+    }
+
+    companion object {
+        private val pendingUserDismiss = AtomicReference<String?>(null)
+
+        /**
+         * StageActivity finished via system back / gesture (not plugin closeStage).
+         * Main webview polls this through takeStageDismiss after it resumes.
+         */
+        fun notifyStageDismissed(label: String) {
+            if (label.isNotEmpty()) {
+                pendingUserDismiss.set(label)
+            }
+        }
     }
 
     @Command

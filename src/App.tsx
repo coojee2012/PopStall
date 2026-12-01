@@ -32,7 +32,7 @@ import {
 import { usePlazaStore, startPlaza } from "./stores/plaza";
 import { startRoute } from "./stores/route";
 import { startTalk, useTalkStore } from "./stores/talk";
-import { useSession } from "./stores/session";
+import { startAndroidStageBridge, useSession } from "./stores/session";
 import { cn } from "./lib/utils";
 
 type Desk = "market" | "kept" | "trail" | "talk" | "help" | "stall";
@@ -56,6 +56,7 @@ export default function App() {
   useEffect(() => startPlaza(), []);
   useEffect(() => startRoute(), []);
   useEffect(() => startTalk(), []);
+  useEffect(() => startAndroidStageBridge(), []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

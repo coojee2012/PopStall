@@ -178,3 +178,9 @@ export function closeStage(): Promise<void> {
   assertHostApp();
   return invoke("close_stage");
 }
+
+/** Android only: pending StageActivity user-back dismiss label, or null. */
+export function takeAndroidStageDismiss(): Promise<string | null> {
+  assertHostApp();
+  return invoke<string | null>("take_android_stage_dismiss");
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAndroidWebView, mediaMimeFromPath } from "./playback";
+import { isAbortError, isAndroidWebView, mediaMimeFromPath } from "./playback";
 
 describe("playback helpers", () => {
   it("detects Android WebView user agents", () => {
@@ -20,5 +20,10 @@ describe("playback helpers", () => {
     expect(mediaMimeFromPath("/media/unknown.bin", "application/octet-stream")).toBe(
       "application/octet-stream",
     );
+  });
+
+  it("detects abort errors from play() races", () => {
+    expect(isAbortError(new DOMException("The operation was aborted.", "AbortError"))).toBe(true);
+    expect(isAbortError(new Error("network"))).toBe(false);
   });
 });

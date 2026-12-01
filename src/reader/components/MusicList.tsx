@@ -7,7 +7,14 @@ import { cn } from "../../lib/utils";
 import { t } from "../i18n";
 import { displayName, formatSize } from "../lib/catalog";
 import { isTypingTarget } from "../lib/download";
-import { isAndroidWebView, mediaMimeFromPath, playElement, warmMediaCache } from "../lib/playback";
+import {
+  isAbortError,
+  isAndroidWebView,
+  mediaMimeFromPath,
+  playElement,
+  playHttpSource,
+  warmMediaCache,
+} from "../lib/playback";
 import { useReader } from "../store";
 import { MediaRow, MediaShell } from "./MediaShell";
 
@@ -56,29 +63,37 @@ export function MusicList() {
       urlRef.current = null;
     }
 
+    // Let React own `src` first; setting element.src and setAudioUrl in the same
+    // tick aborts play() on desktop ("The operation was aborted").
+    setAudioUrl(item.path);
+    setStatus(t("正在接通"));
+    await new Promise<void>((resolve) => {
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+    });
+    if (token !== tokenRef.current) return;
     const audio = audioRef.current;
     if (!audio) {
       setStatus(t("播不了"));
       return;
     }
-    audio.pause();
-    audio.src = item.path;
-    setAudioUrl(item.path);
-    setStatus(t("正在接通"));
 
     try {
-      await playElement(audio);
+      await playHttpSource(audio, item.path);
       if (token === tokenRef.current) setStatus(t("正在听"));
     } catch (first) {
       if (token !== tokenRef.current) return;
+      // Abort after retry still means the resource is usually loaded; native controls work.
+      if (isAbortError(first)) {
+        setStatus(t("准备好了"));
+        return;
+      }
       setStatus(t("直连播不了，改缓冲整段…"));
       try {
         const warmed = await warmMediaCache(item.path);
         if (token !== tokenRef.current) return;
         if (isAndroidWebView()) {
-          audio.src = item.path;
           setAudioUrl(item.path);
-          await playElement(audio);
+          await playHttpSource(audio, item.path);
           if (token === tokenRef.current) setStatus(t("正在听"));
           return;
         }
@@ -86,12 +101,21 @@ export function MusicList() {
         const blob = new Blob([warmed.buffer], { type: mime });
         const url = URL.createObjectURL(blob);
         urlRef.current = url;
-        audio.src = url;
         setAudioUrl(url);
-        await playElement(audio);
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+        });
+        if (token !== tokenRef.current) return;
+        const el = audioRef.current;
+        if (!el) throw new Error("no audio element");
+        await playElement(el);
         if (token === tokenRef.current) setStatus(t("正在听"));
       } catch (error) {
         if (token !== tokenRef.current) return;
+        if (isAbortError(error)) {
+          setStatus(t("准备好了"));
+          return;
+        }
         const detail =
           (error instanceof Error && error.message) ||
           (first instanceof Error && first.message) ||

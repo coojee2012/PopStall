@@ -63,6 +63,32 @@ pub async fn pick_saf_folder(handle: State<'_, MobileHandle>) -> Result<PickedFo
     }
 }
 
+#[derive(Debug, Deserialize, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct StageDismissNotice {
+    label: Option<String>,
+}
+
+/// Android: StageActivity closed by system back — consume the pending label once.
+#[tauri::command]
+pub async fn take_android_stage_dismiss(
+    handle: State<'_, MobileHandle>,
+) -> Result<Option<String>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let notice: StageDismissNotice = handle
+            .0
+            .run_mobile_plugin("takeStageDismiss", ())
+            .map_err(|err| err.to_string())?;
+        Ok(notice.label.filter(|value| !value.is_empty()))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = handle;
+        Ok(None)
+    }
+}
+
 #[cfg(target_os = "android")]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

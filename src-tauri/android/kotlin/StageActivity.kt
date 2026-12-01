@@ -41,6 +41,8 @@ class StageActivity : Activity() {
     private var stageUrl: String = ""
     private var stagePort: Int = -1
     private var pendingSave: SaveRequest? = null
+    /** Set when [close] finishes us so onDestroy does not emit a user-dismiss event. */
+    private var closedByCommand = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +117,10 @@ class StageActivity : Activity() {
         if (mapped === this || mapped == null) {
             liveByLabel.remove(stageLabel)
         }
+        // System back / gesture / process teardown — not plugin closeStage.
+        if (!closedByCommand && !isChangingConfigurations && stageLabel.isNotEmpty()) {
+            SafPlugin.notifyStageDismissed(stageLabel)
+        }
         super.onDestroy()
     }
 
@@ -128,6 +134,10 @@ class StageActivity : Activity() {
         if (view != null && view.canGoBack()) {
             view.goBack()
         } else {
+            // MainActivity resumes before onDestroy — stamp the dismiss first.
+            if (stageLabel.isNotEmpty()) {
+                SafPlugin.notifyStageDismissed(stageLabel)
+            }
             finish()
         }
     }
@@ -388,19 +398,23 @@ class StageActivity : Activity() {
          */
         fun close(label: String? = null) {
             val run = Runnable {
+                fun finishByCommand(target: StageActivity) {
+                    target.closedByCommand = true
+                    target.finish()
+                }
                 if (label.isNullOrEmpty()) {
-                    activeRef?.get()?.finish()
+                    activeRef?.get()?.let { finishByCommand(it) }
                     return@Runnable
                 }
                 val target = liveByLabel[label]?.get()
                 if (target != null) {
-                    target.finish()
+                    finishByCommand(target)
                     return@Runnable
                 }
                 // Fallback for activities created before label tracking existed.
                 val active = activeRef?.get()
                 if (active != null && active.stageLabel == label) {
-                    active.finish()
+                    finishByCommand(active)
                 }
             }
             if (Looper.myLooper() == Looper.getMainLooper()) {

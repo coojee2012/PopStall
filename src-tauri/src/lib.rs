@@ -55,6 +55,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             mobile::app_platform,
             mobile::pick_saf_folder,
+            mobile::take_android_stage_dismiss,
             commands::scan_folder,
             commands::start_host,
             commands::stop_host,
