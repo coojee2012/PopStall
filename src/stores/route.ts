@@ -34,7 +34,7 @@ export const useRouteStore = create<RouteState>(() => ({
   degraded: true,
 }));
 
-const AUTO_INTERVAL_MS = 45_000;
+const AUTO_INTERVAL_MS = 8_000;
 const HELPER_REFRESH_GAP_MS = 20_000;
 let generation = 0;
 let lastAuto = 0;
@@ -179,11 +179,31 @@ function maybeAutoSwitch(exclude?: string) {
   if (!relayOnly || viaHelper || switching) {
     return;
   }
-  const best = helpers.find((item) => item.usable);
+  const ranked = [...helpers]
+    .filter((item) => item.usable)
+    .sort((a, b) => {
+      const aRtt = a.rttMs ?? Number.MAX_SAFE_INTEGER;
+      const bRtt = b.rttMs ?? Number.MAX_SAFE_INTEGER;
+      if (a.direct !== b.direct) {
+        return a.direct ? -1 : 1;
+      }
+      return aRtt - bRtt;
+    });
+  const best = ranked[0];
   if (!best) {
     return;
   }
   lastAuto = now;
   void switchHelper(best.endpointId);
   void exclude;
+}
+
+/** Call after opening a stall so relay-only visits pick a helper without waiting on the poller. */
+export function solicitHelperUpgrade(exclude?: string) {
+  lastAuto = 0;
+  lastHelperRefresh = 0;
+  void (async () => {
+    await refreshHelpers(exclude);
+    maybeAutoSwitch(exclude);
+  })();
 }

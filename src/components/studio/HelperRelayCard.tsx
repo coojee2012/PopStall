@@ -1,19 +1,18 @@
 import { localizeBackendText, t } from "../../i18n";
 import { useEffect, useState } from "react";
 import * as api from "../../lib/api";
+import {
+  DEFAULT_LIMIT_BPS,
+  loadHelperPref,
+  parseHelperListenPort,
+  saveHelperPref,
+} from "../../lib/helperPref";
 import { usePlatform } from "../../lib/platform";
 import { errorMessage } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 
-const PREF_KEY = "popstall.helper.v1";
-export const DEFAULT_LIMIT_BPS = 1024 * 1024;
-
-type Pref = {
-  enabled: boolean;
-  limitBps: number;
-  listenPort: string;
-};
+export { DEFAULT_LIMIT_BPS };
 
 const limits = [
   { label: "512 KB/s", value: 512 * 1024 },
@@ -21,43 +20,6 @@ const limits = [
   { label: "2 MB/s", value: 2 * 1024 * 1024 },
   { label: "4 MB/s", value: 4 * 1024 * 1024 },
 ];
-
-function loadPref(): Pref {
-  try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if (!raw) {
-      return { enabled: false, limitBps: DEFAULT_LIMIT_BPS, listenPort: "" };
-    }
-    const parsed = JSON.parse(raw) as Partial<Pref>;
-    return {
-      enabled: Boolean(parsed.enabled),
-      limitBps: typeof parsed.limitBps === "number" ? parsed.limitBps : DEFAULT_LIMIT_BPS,
-      listenPort: typeof parsed.listenPort === "string" ? parsed.listenPort : "",
-    };
-  } catch {
-    return { enabled: false, limitBps: DEFAULT_LIMIT_BPS, listenPort: "" };
-  }
-}
-
-function savePref(pref: Pref) {
-  try {
-    localStorage.setItem(PREF_KEY, JSON.stringify(pref));
-  } catch {
-    // Preference still applies for this session.
-  }
-}
-
-function parseListenPort(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const value = Number(trimmed);
-  if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new Error("端口请填 1–65535 的整数，或留空用随机端口");
-  }
-  return value;
-}
 
 export function HelperRelayCard() {
   const platform = usePlatform();
@@ -103,7 +65,7 @@ export function HelperRelayCard() {
   }
 
   useEffect(() => {
-    const pref = loadPref();
+    const pref = loadHelperPref();
     setLimitBps(pref.limitBps);
     setListenPort(pref.listenPort);
     if (!desktop) {
@@ -116,27 +78,27 @@ export function HelperRelayCard() {
       try {
         let port: number | null = null;
         try {
-          port = parseListenPort(pref.listenPort);
+          port = parseHelperListenPort(pref.listenPort);
         } catch (error) {
           setProblem(errorMessage(error));
           port = null;
         }
-        const status = await api.helperSet(false, pref.limitBps, port);
+        // Restore the saved switch. Forcing false here used to kill an active
+        // helper every time the user left「摆摊」and came back.
+        const status = await api.helperSet(pref.enabled, pref.limitBps, port);
         syncStatus(status);
-        savePref({
-          enabled: false,
+        saveHelperPref({
+          enabled: status.enabled,
           limitBps: status.limitBps,
           listenPort: status.listenPort ? String(status.listenPort) : pref.listenPort,
         });
       } catch (error) {
-        setEnabled(false);
-        savePref({ enabled: false, limitBps: pref.limitBps, listenPort: pref.listenPort });
         setProblem(errorMessage(error));
         try {
           const status = await api.helperStatus();
           syncStatus(status);
         } catch {
-          // Keep the error from helperSet.
+          setEnabled(false);
         }
       }
     })();
@@ -152,9 +114,9 @@ export function HelperRelayCard() {
           const status = await api.helperStatus();
           syncStatus(status);
           if (!status.enabled) {
-            const pref = loadPref();
+            const pref = loadHelperPref();
             if (pref.enabled) {
-              savePref({
+              saveHelperPref({
                 enabled: false,
                 limitBps: pref.limitBps,
                 listenPort: pref.listenPort,
@@ -174,7 +136,7 @@ export function HelperRelayCard() {
     setProblem(null);
     let port: number | null;
     try {
-      port = parseListenPort(nextPortRaw);
+      port = parseHelperListenPort(nextPortRaw);
     } catch (error) {
       setProblem(errorMessage(error));
       setBusy(false);
@@ -191,7 +153,7 @@ export function HelperRelayCard() {
     try {
       const status = await api.helperSet(nextEnabled, nextLimit, port);
       syncStatus(status);
-      savePref({
+      saveHelperPref({
         enabled: status.enabled,
         limitBps: status.limitBps,
         listenPort: status.listenPort ? String(status.listenPort) : nextPortRaw.trim(),
@@ -199,7 +161,7 @@ export function HelperRelayCard() {
       setAsk(false);
     } catch (error) {
       setProblem(errorMessage(error));
-      savePref({
+      saveHelperPref({
         enabled: false,
         limitBps: nextLimit,
         listenPort: nextPortRaw.trim(),

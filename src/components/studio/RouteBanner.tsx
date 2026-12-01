@@ -85,7 +85,15 @@ export function RouteBanner() {
             {switching ? <span className="text-xs">{t("正在改走互助中继…")}</span> : null}
           </div>
           <ul className="space-y-1.5">
-            {helpers.map((item) => (
+            {helpers.map((item) => {
+              const activeHelper =
+                typeof pathTrust === "object" && pathTrust && "helper" in pathTrust
+                  ? pathTrust.helper
+                  : null;
+              const inUse = Boolean(
+                viaHelper && activeHelper && activeHelper === item.endpointId,
+              );
+              return (
               <li key={item.endpointId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 bg-card/70 px-3 py-2 text-ink">
                 <div className="min-w-0">
                   <p className="font-mono text-xs">{shortId(item.endpointId)}</p>
@@ -95,18 +103,20 @@ export function RouteBanner() {
                     {t(" · 限速 {n} MB/s", {
                       n: (item.limitBps / (1024 * 1024)).toFixed(item.limitBps % (1024 * 1024) === 0 ? 0 : 1),
                     })}
+                    {inUse ? ` · ${t("正在使用")}` : ""}
                   </p>
                 </div>
                 <Button
                   type="button"
                   className="px-3 py-1.5 text-xs"
-                  disabled={!item.usable || switching}
+                  disabled={!item.usable || switching || inUse}
                   onClick={() => void switchHelper(item.endpointId)}
                 >
-                  {item.usable ? t("用这个") : t("不可用")}
+                  {inUse ? t("使用中") : item.usable ? t("用这个") : t("不可用")}
                 </Button>
               </li>
-            ))}
+              );
+            })}
           </ul>
           {helpers.length === 0 && !probing ? (
             <p className="text-xs text-muted">{t("还没有测到帮手。点刷新，或等对方打开互助中继。")}</p>

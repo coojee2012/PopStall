@@ -32,6 +32,7 @@ import {
 import { usePlazaStore, startPlaza } from "./stores/plaza";
 import { startRoute } from "./stores/route";
 import { startTalk, useTalkStore } from "./stores/talk";
+import { restoreHelperFromPref } from "./lib/helperPref";
 import { startAndroidStageBridge, useSession } from "./stores/session";
 import { cn } from "./lib/utils";
 
@@ -57,6 +58,9 @@ export default function App() {
   useEffect(() => startRoute(), []);
   useEffect(() => startTalk(), []);
   useEffect(() => startAndroidStageBridge(), []);
+  useEffect(() => {
+    void restoreHelperFromPref();
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

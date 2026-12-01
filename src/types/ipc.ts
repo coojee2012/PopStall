@@ -50,7 +50,16 @@ export type PlazaSnapshot = {
   neighbors: number;
 };
 
-export type PathTrustValue = string | { kind?: string | null } | null;
+export type PathTrustValue =
+  | string
+  | {
+      kind?: string | null;
+      helper?: string | null;
+      guest?: string | null;
+      host?: string | null;
+      session?: string | null;
+    }
+  | null;
 
 export type TrafficSnapshot = {
   sent: number;

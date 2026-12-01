@@ -4,6 +4,7 @@ import * as api from "../lib/api";
 import { rememberVisit } from "../lib/memory";
 import { errorMessage } from "../lib/utils";
 import type { HostInfo, ScanReport, StageInfo, StallChoice, ThemeId } from "../types/ipc";
+import { solicitHelperUpgrade } from "./route";
 
 const themeOrder: ThemeId[] = ["image", "music", "video", "novel", "document"];
 
@@ -183,6 +184,7 @@ export const useSession = create<SessionState>((set, get) => ({
         rememberVisit({ endpointId: stage.endpointId, title: stage.title || "对方的摊位" });
       }
       set({ stage, lastSeenId: stage.endpointId ?? null });
+      solicitHelperUpgrade(stage.endpointId ?? undefined);
       return true;
     } catch (error) {
       set({ error: errorMessage(error) });
@@ -198,6 +200,7 @@ export const useSession = create<SessionState>((set, get) => ({
       const stage = await api.openDiscovered(endpointId, title, detail?.password);
       rememberVisit({ endpointId, title, label: detail?.label, blurb: detail?.blurb });
       set({ stage, lastSeenId: endpointId });
+      solicitHelperUpgrade(endpointId);
       return true;
     } catch (error) {
       set({ error: errorMessage(error) });

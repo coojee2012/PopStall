@@ -270,7 +270,11 @@ async fn forward(State(state): State<ProxyState>, request: Request) -> Response 
         || path_lower.contains(".pdf")
         || path_lower.contains(".txt")
         || path_lower.contains(".md");
-    let must_verify = head.digest().is_some();
+    // Helper-bridged bytes are already AEAD-sealed end to end. Forcing a full
+    // digest buffer on every image made photo stalls look empty under a 1 MB/s
+    // helper (many thumbs + large originals). Keep hard verify for documents.
+    let is_image = content_type.starts_with("image/");
+    let must_verify = head.digest().is_some() && !is_image;
     let known_len = head.content_length().filter(|len| *len > 0);
     let should_buffer = must_verify
         || (is_document

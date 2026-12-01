@@ -167,6 +167,8 @@ export const EN: Record<string, string> = {
   "独立网站 · 实时访问": "Standalone website · live access",
   "用": "Apps",
   "用这个": "Use this",
+  "使用中": "In use",
+  "正在使用": "in use",
   "用这个转发": "Relay with this",
   "留空则随机": "Leave blank for random",
   "留空就是公开摊": "Leave blank for a public stall",
