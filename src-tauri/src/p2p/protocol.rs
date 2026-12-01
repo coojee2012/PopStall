@@ -7,13 +7,13 @@ use http_body_util::BodyExt;
 use iroh::SecretKey;
 use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{RwLock, Semaphore};
 use tower::ServiceExt;
 
 use super::frame::{
-    Method, ResponseHead, ResponseHeadProof, decode_request, encode_response_head,
-    encode_response_head_proof,
+    MAGIC_REQUEST, MAGIC_REQUEST_PASS, Method, ResponseHead, ResponseHeadProof, decode_request,
+    encode_response_head, encode_response_head_proof,
 };
 use super::integrity::IntegrityIndex;
 use super::io::read_limited;
@@ -201,10 +201,14 @@ impl ProtocolHandler for StallHandler {
         };
         let _permit = permit;
         super::node::watch_paths(connection.clone(), "host", self.routes.clone());
-        let peer = connection.remote_id().to_string();
+        // Helper fallback dials this ALPN and bridges sealed guest bytes. The remote
+        // id is the helper, same as serve_helper_bridge — auto-detect sealed vs plain.
+        let helper_id = connection.remote_id();
+        let peer = helper_id.to_string();
+        let host_secret = self.host_identity.read().await.clone();
         let stream_slots = Arc::new(Semaphore::new(MAX_STREAMS_PER_VISITOR));
         loop {
-            let (mut send, mut recv) = match connection.accept_bi().await {
+            let (send, recv) = match connection.accept_bi().await {
                 Ok(pair) => pair,
                 Err(err) => {
                     tracing::debug!(?err, "visitor connection closed");
@@ -217,13 +221,23 @@ impl ProtocolHandler for StallHandler {
             let bandwidth = self.bandwidth.clone();
             let traffic = self.traffic.clone();
             let peer = peer.clone();
+            let host_secret = host_secret.clone();
             tokio::spawn(async move {
+                let mut send = send;
                 if stream_slots.try_acquire_owned().is_err() {
                     let _ = write_text(&mut send, 503, "这个摊位的并发请求已满").await;
                     return;
                 }
-                if let Err(err) = handle_stream(
-                    target, bandwidth, traffic, integrity, peer, &mut send, &mut recv,
+                if let Err(err) = handle_visitor_stream(
+                    target,
+                    bandwidth,
+                    traffic,
+                    integrity,
+                    peer,
+                    helper_id,
+                    host_secret,
+                    send,
+                    recv,
                 )
                 .await
                 {
@@ -233,6 +247,60 @@ impl ProtocolHandler for StallHandler {
         }
         Ok(())
     }
+}
+
+/// Direct guests send `PSH2`/`PSH3`. Helper-bridged guests send a length-prefixed
+/// `PSH1` handshake first. Helper fallback used to dial this ALPN without sealing
+/// on the host, while the guest still sealed → `sealed record length invalid`.
+async fn handle_visitor_stream<R, W>(
+    target: Arc<RwLock<Option<HostTarget>>>,
+    bandwidth: Arc<BandwidthLimit>,
+    traffic: Arc<Traffic>,
+    integrity: Option<Arc<IntegrityIndex>>,
+    peer: String,
+    helper_id: iroh::PublicKey,
+    host_secret: Option<SecretKey>,
+    mut send: W,
+    mut recv: R,
+) -> anyhow::Result<()>
+where
+    R: AsyncRead + Unpin + Send + 'static,
+    W: AsyncWrite + Unpin + Send + 'static,
+{
+    let mut head = [0u8; 4];
+    recv.read_exact(&mut head).await?;
+    if head == *MAGIC_REQUEST || head == *MAGIC_REQUEST_PASS {
+        let mut recv = (&head[..]).chain(recv);
+        return handle_stream(
+            target,
+            bandwidth,
+            traffic,
+            integrity,
+            peer,
+            &mut send,
+            &mut recv,
+        )
+        .await;
+    }
+    let Some(host_secret) = host_secret else {
+        anyhow::bail!("摊主身份未就绪，无法接受互助密封流");
+    };
+    let mut recv = (&head[..]).chain(recv);
+    let identity = HandshakeIdentity::new(host_secret);
+    let (_trust, keys) =
+        helper_handshake_accept_peer(&mut recv, &mut send, helper_id, &identity).await?;
+    let sealed = SealedStream::new(recv, send, keys);
+    let (mut sealed_recv, mut sealed_send) = tokio::io::split(sealed);
+    handle_stream(
+        target,
+        bandwidth,
+        traffic,
+        integrity,
+        peer,
+        &mut sealed_send,
+        &mut sealed_recv,
+    )
+    .await
 }
 
 async fn handle_stream<R, W>(
@@ -651,6 +719,122 @@ mod tests {
             !contains(&seen, b"secret-body-never-visible"),
             "body leaked"
         );
+    }
+
+    #[tokio::test]
+    async fn visitor_stream_auto_detects_sealed_helper_fallback() {
+        let guest_secret = SecretKey::generate();
+        let host_secret = SecretKey::generate();
+        let helper_secret = SecretKey::generate();
+        let trust = PathTrust::HelperBridge {
+            session: SessionId::generate(),
+            guest: guest_secret.public(),
+            host: host_secret.public(),
+            helper: helper_secret.public(),
+        };
+        let (guest_io, host_io) = duplex(64 * 1024);
+        let (guest_recv, guest_send) = split(guest_io);
+        let (host_recv, host_send) = split(host_io);
+        let bandwidth = Arc::new(BandwidthLimit::new(BANDWIDTH_BYTES_PER_SEC));
+        let traffic = Arc::new(Traffic::default());
+
+        let host_task = tokio::spawn(async move {
+            handle_visitor_stream(
+                target(),
+                bandwidth,
+                traffic,
+                None,
+                "helper-fallback".to_string(),
+                helper_secret.public(),
+                Some(host_secret),
+                host_send,
+                host_recv,
+            )
+            .await
+        });
+
+        let mut guest_recv = guest_recv;
+        let mut guest_send = guest_send;
+        let guest_identity = HandshakeIdentity::new(guest_secret);
+        let keys =
+            helper_handshake_request(&mut guest_recv, &mut guest_send, &trust, &guest_identity)
+                .await
+                .expect("guest handshake should succeed");
+        let mut sealed = SealedStream::new(guest_recv, guest_send, keys);
+        let request = encode_request(&RequestFrame::get(
+            "/secret-target-never-visible-1234567890",
+        ))
+        .expect("request encoding should succeed");
+        sealed
+            .write_all(&request)
+            .await
+            .expect("sealed request write should succeed");
+        sealed
+            .shutdown()
+            .await
+            .expect("sealed request close should succeed");
+        let head = read_response_head(&mut sealed)
+            .await
+            .expect("response head should decode");
+        assert_eq!(head.status, 200);
+        let body = read_limited(&mut sealed, 1024)
+            .await
+            .expect("response body should decode");
+        assert_eq!(body, b"secret-body-never-visible-1234567890");
+        host_task
+            .await
+            .expect("host task should join")
+            .expect("host visitor stream should succeed");
+    }
+
+    #[tokio::test]
+    async fn visitor_stream_auto_detects_plain_direct_request() {
+        let (guest_io, host_io) = duplex(64 * 1024);
+        let (mut guest_recv, mut guest_send) = split(guest_io);
+        let (host_recv, host_send) = split(host_io);
+        let bandwidth = Arc::new(BandwidthLimit::new(BANDWIDTH_BYTES_PER_SEC));
+        let traffic = Arc::new(Traffic::default());
+        let helper_placeholder = SecretKey::generate().public();
+
+        let host_task = tokio::spawn(async move {
+            handle_visitor_stream(
+                target(),
+                bandwidth,
+                traffic,
+                None,
+                "direct".to_string(),
+                helper_placeholder,
+                None,
+                host_send,
+                host_recv,
+            )
+            .await
+        });
+
+        let request = encode_request(&RequestFrame::get(
+            "/secret-target-never-visible-1234567890",
+        ))
+        .expect("request encoding should succeed");
+        guest_send
+            .write_all(&request)
+            .await
+            .expect("plain request write should succeed");
+        guest_send
+            .shutdown()
+            .await
+            .expect("plain request close should succeed");
+        let head = read_response_head(&mut guest_recv)
+            .await
+            .expect("response head should decode");
+        assert_eq!(head.status, 200);
+        let body = read_limited(&mut guest_recv, 1024)
+            .await
+            .expect("response body should decode");
+        assert_eq!(body, b"secret-body-never-visible-1234567890");
+        host_task
+            .await
+            .expect("host task should join")
+            .expect("plain visitor stream should succeed");
     }
 
     #[tokio::test]

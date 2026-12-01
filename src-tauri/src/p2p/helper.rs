@@ -552,6 +552,9 @@ impl HelperHandler {
                 crate::netdebug::log(format!(
                     "rendezvous_fallback guest={guest_id} target={target} reason=host_no_callback"
                 ));
+                // Stall ALPN: host StallHandler auto-detects sealed PSH1 (guest still
+                // seals because via_helper=true). Older hosts only spoke plain PSH2 here
+                // and produced "sealed record length invalid" on the guest.
                 match tokio::time::timeout(
                     HOST_DIAL,
                     self.endpoint
