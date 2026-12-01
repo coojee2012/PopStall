@@ -12,7 +12,7 @@ import { cn } from "../../lib/utils";
 /**
  * Adapted from React Bits Spotlight Card (TS + Tailwind).
  * Source: https://reactbits.dev/components/spotlight-card — MIT + Commons Clause.
- * Simplified: no ambient RAF loop; pointer-driven radial light only.
+ * Pointer spotlight only on fine pointers — touch scrolling must not pay for glow updates.
  */
 export function SpotlightCard({
   children,
@@ -28,9 +28,10 @@ export function SpotlightCard({
 } & HTMLAttributes<HTMLDivElement>) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLDivElement | null>(null);
-  const reduce =
+  const interactive =
     typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches &&
+    !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
     const glow = glowRef.current;
@@ -39,7 +40,7 @@ export function SpotlightCard({
   }, []);
 
   const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (reduce) return;
+    if (!interactive) return;
     const root = rootRef.current;
     const glow = glowRef.current;
     if (!root || !glow) return;
@@ -59,17 +60,19 @@ export function SpotlightCard({
     <div
       {...rest}
       className={cn("spotlight-card relative isolate overflow-hidden", className)}
-      onPointerLeave={onLeave}
-      onPointerMove={onMove}
+      onPointerLeave={interactive ? onLeave : undefined}
+      onPointerMove={interactive ? onMove : undefined}
       ref={rootRef}
       style={style}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
-        ref={glowRef}
-        style={{ opacity: 0 } satisfies CSSProperties}
-      />
+      {interactive ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
+          ref={glowRef}
+          style={{ opacity: 0 } satisfies CSSProperties}
+        />
+      ) : null}
       <div className="relative z-10 h-full">{children}</div>
     </div>
   );

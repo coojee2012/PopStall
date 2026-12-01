@@ -159,6 +159,9 @@ class StageActivity : Activity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             setSupportMultipleWindows(false)
         }
+        // Keep nested overflow scrollers (gallery / song list) flinging on Android.
+        view.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        view.isNestedScrollingEnabled = true
         view.webViewClient = StageWebViewClient()
         view.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(

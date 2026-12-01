@@ -71,7 +71,7 @@ export function TocDrawer() {
             />
           </label>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+        <div className="plaza-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-4">
           {shown.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs opacity-70">
               {catalogError ?? t("这个主题里还没有可以展示的文件。")}

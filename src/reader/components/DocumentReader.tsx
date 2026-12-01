@@ -195,7 +195,7 @@ export function DocumentReader() {
             size={260}
             spotlightColor="rgba(180, 83, 9, 0.12)"
           >
-            <div className="h-full overflow-auto" ref={viewportRef}>
+            <div className="plaza-scroll h-full overflow-auto overscroll-contain" ref={viewportRef}>
               <div className="flex min-h-full items-start justify-center p-4">
                 <canvas className="block max-w-none rounded-md shadow-[0_8px_30px_rgba(0,0,0,0.08)]" ref={canvasRef} />
               </div>

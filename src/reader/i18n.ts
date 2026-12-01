@@ -32,6 +32,11 @@ const LOCAL_EN: Record<string, string> = {
   "先列出 {n} 个。用搜索把范围缩小。": "Showing {n} items. Search to narrow the list.",
   "文件太多，这次只铺开了前面的一部分。": "There are many files; only the first batch is shown.",
   "点开看原图，可缩放拖拽，也可下载。": "Open an image to zoom, drag, or download it.",
+  "瀑布错落排布，点开看原图；可缩放拖拽，也可下载。":
+    "Masonry layout — open an image to zoom, drag, or download.",
+  "点开展开，再点看原图；也可下载。": "Tap to expand, tap again for the full image; download anytime.",
+  "左右横滑浏览，点开看原图；也可下载。": "Swipe sideways to browse, tap to open; download anytime.",
+  "再点一次看原图": "Tap again for full image",
   "点一首听；下载会弹出系统保存位置。": "Pick a track to play; download asks where to save it.",
   "点一集再播；下载会弹出系统保存位置。": "Pick an episode to play; download asks where to save it.",
   "选一份打开；下载会弹出系统保存位置。": "Pick a document to open; download asks where to save it.",

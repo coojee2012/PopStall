@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { t } from "../i18n";
 import { displayName } from "../lib/catalog";
@@ -48,8 +48,19 @@ export function NovelArticle() {
 }
 
 export function NovelReader() {
+  const pageIndex = useReader((state) => state.pageIndex);
+  const openItem = useReader((state) => state.openItem);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [pageIndex, openItem?.path]);
+
   return (
-    <div className="h-full overflow-y-auto px-4 pb-44 pt-4">
+    <div
+      className="plaza-scroll h-full overflow-y-auto overscroll-y-contain px-4 pb-44 pt-4"
+      ref={scroller}
+    >
       <NovelArticle />
     </div>
   );

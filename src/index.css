@@ -66,8 +66,11 @@ body,
 }
 
 .plaza-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(28, 25, 23, 0.16) transparent;
+  touch-action: pan-y;
 }
 
 .plaza-scroll::-webkit-scrollbar {
@@ -78,6 +81,13 @@ body,
 .plaza-scroll::-webkit-scrollbar-thumb {
   background: rgba(28, 25, 23, 0.14);
   border-radius: 999px;
+}
+
+/* Horizontal chip rails — keep sideways flick without fighting vertical pages. */
+.touch-pan-x {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
 }
 
 body {
@@ -102,6 +112,27 @@ button,
 a,
 [role="button"] {
   touch-action: manipulation;
+}
+
+/* Finger starts on a card/button often; let the scroll parent own the vertical flick. */
+@media (pointer: coarse) {
+  .plaza-scroll button,
+  .plaza-scroll a,
+  .plaza-scroll [role="button"] {
+    touch-action: pan-y;
+  }
+
+  .touch-pan-x button,
+  .touch-pan-x a,
+  .touch-pan-x [role="button"] {
+    touch-action: pan-x;
+  }
+
+  .bits-stagger {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .min-touch {

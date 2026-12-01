@@ -1,4 +1,5 @@
-import { Check, Download, Minus, Plus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Minus, Plus } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "../../components/ui/button";
 import { t } from "../i18n";
@@ -20,18 +21,52 @@ const SWATCHES: Record<PaperMode, { color: string; label: string }> = {
 export function ReaderDetail() {
   const paper = useReader((state) => state.paper);
   const openItem = useReader((state) => state.openItem);
+  const pages = useReader((state) => state.pages);
+  const pageIndex = useReader((state) => state.pageIndex);
   const downloadBusy = useReader((state) => state.downloadBusy);
   const resizeFont = useReader((state) => state.resizeFont);
   const setPaper = useReader((state) => state.setPaper);
+  const turnPage = useReader((state) => state.turnPage);
   const download = useReader((state) => state.download);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [pageIndex, openItem?.path]);
 
   const busy = openItem ? downloadBusy[openItem.path] === true : false;
   const chapter = openItem ? displayName(openItem.title, 40) : t("选一个章节。");
+  const paged = pages.length > 1;
 
   return (
     <div className="flex h-full min-h-0 flex-col" style={paperStyle(paper)}>
-      <div className="flex items-center gap-2 border-b px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
         <p className="min-w-0 flex-1 truncate text-xs opacity-70">{chapter}</p>
+        {paged ? (
+          <div className="flex items-center gap-1">
+            <button
+              aria-label={t("上一页")}
+              className="focus-ring rounded-full border border-current/15 p-2 disabled:opacity-40"
+              disabled={pageIndex === 0}
+              onClick={() => turnPage(-1)}
+              type="button"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <span className="min-w-[5.5rem] text-center text-xs tabular-nums opacity-80">
+              {t("第 {n} / {m} 页", { n: pageIndex + 1, m: pages.length })}
+            </span>
+            <button
+              aria-label={t("下一页")}
+              className="focus-ring rounded-full border border-current/15 p-2 disabled:opacity-40"
+              disabled={pageIndex === pages.length - 1}
+              onClick={() => turnPage(1)}
+              type="button"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        ) : null}
         <button
           aria-label={t("缩小字号")}
           className="focus-ring rounded-full border border-current/15 p-2"
@@ -76,7 +111,10 @@ export function ReaderDetail() {
           {busy ? t("请再点一次") : t("下载")}
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div
+        className="plaza-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-6 py-5"
+        ref={scroller}
+      >
         <NovelArticle />
       </div>
     </div>

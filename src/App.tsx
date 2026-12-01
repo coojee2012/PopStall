@@ -311,7 +311,7 @@ export default function App() {
 
   const body =
     desk === "stall" ? (
-      <div className="plaza-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-paper px-4 py-4 sm:px-6 sm:py-6 xl:px-10 xl:py-8">
+      <div className="plaza-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-paper px-4 py-4 sm:px-6 sm:py-6 xl:px-10 xl:py-8">
         <div className="mx-auto w-full max-w-3xl 2xl:max-w-5xl">
           <HostPanel />
         </div>

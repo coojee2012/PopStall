@@ -49,7 +49,7 @@ export function VirtualList<T>({ items, resetKey, heightOf, itemKey, renderItem 
   const end = Math.min(range.end, items.length);
 
   return (
-    <div ref={scroller} className="plaza-scroll h-full overflow-y-auto">
+    <div ref={scroller} className="plaza-scroll h-full overflow-y-auto overscroll-y-contain">
       <div className="relative" style={{ height: total }}>
         {items.slice(start, end).map((item, index) => {
           const actual = start + index;

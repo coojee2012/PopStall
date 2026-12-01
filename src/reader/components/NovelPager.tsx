@@ -18,9 +18,9 @@ export function NovelPager() {
     if (pages.length < 2 || tocOpen || settingsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event)) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest("button, a")) return;
+      // Desktop toolbar buttons own their own clicks; still allow arrows while focused there.
       if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+        if (event.key === " " && event.target instanceof HTMLButtonElement) return;
         event.preventDefault();
         turnPage(1);
       } else if (event.key === "ArrowLeft" || event.key === "PageUp") {

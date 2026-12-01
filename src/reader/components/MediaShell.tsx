@@ -55,7 +55,9 @@ export function MediaShell({
           </label>
           <p className="text-[11px] leading-relaxed opacity-65">{hint}</p>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">{list}</div>
+        <div className="plaza-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 py-2">
+          {list}
+        </div>
       </aside>
 
       <section className={cn("relative z-10 flex min-h-0 flex-1 flex-col", stageClassName)}>

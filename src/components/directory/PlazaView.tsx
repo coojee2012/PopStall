@@ -129,7 +129,7 @@ export function PlazaView({
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper">
-      <div className="scrollbar-none flex gap-1.5 overflow-x-auto px-4 pt-3 sm:px-6 sm:pt-4">
+      <div className="scrollbar-none touch-pan-x flex gap-1.5 overflow-x-auto px-4 pt-3 sm:px-6 sm:pt-4">
         {kindFilters().map((filter) => (
           <button
             key={filter.id}
@@ -206,7 +206,7 @@ export function PlazaView({
               onOpenStall={onOpenStall}
             />
           ) : view === "grid" ? (
-            <div className="plaza-scroll h-full overflow-y-auto pr-1">
+            <div className="plaza-scroll h-full overflow-y-auto overscroll-y-contain pr-1">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {stallRows.map((row) => (
                   <StallCard
