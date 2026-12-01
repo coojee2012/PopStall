@@ -436,3 +436,35 @@ async fn sealed_stream_rejects_tampered_record() {
         .expect_err("tampered sealed record should fail");
     assert_eq!(err.kind(), ErrorKind::InvalidData);
 }
+
+/// Regression: a record that arrives across several transport reads (any
+/// backpressure / small QUIC chunks) must not corrupt the frame parser.
+#[tokio::test]
+async fn sealed_stream_survives_records_split_across_pending_reads() {
+    let fixture = Fixture::helper_path();
+    let (_, guest_keys, host_keys) = fixture.handshake();
+    // Tiny pipe: a 60 KiB record cannot be written atomically, so the reader
+    // sees Poll::Pending in the middle of a record body.
+    let (guest_io, host_io) = duplex(1500);
+    let (guest_recv, guest_send) = split(guest_io);
+    let (host_recv, host_send) = split(host_io);
+    let mut guest = SealedStream::new(guest_recv, guest_send, guest_keys);
+    let mut host = SealedStream::new(host_recv, host_send, host_keys);
+    let payload: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    let expected = payload.clone();
+
+    let writer = tokio::spawn(async move {
+        guest.write_all(&payload).await.expect("write");
+        guest.shutdown().await.expect("close");
+    });
+    let mut received = Vec::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        host.read_to_end(&mut received),
+    )
+    .await
+    .expect("read timed out")
+    .expect("sealed reads should survive partial records");
+    writer.await.expect("writer task");
+    assert_eq!(received, expected);
+}

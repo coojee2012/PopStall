@@ -59,6 +59,8 @@ pub struct SealedStream<R, W> {
     read_header_len: usize,
     read_record: Vec<u8>,
     read_record_len: usize,
+    /// True once the length prefix is parsed and the record body is partially read.
+    read_in_record: bool,
     read_plain: Vec<u8>,
     read_plain_offset: usize,
     read_eof: bool,
@@ -80,6 +82,7 @@ impl<R, W> SealedStream<R, W> {
             read_header_len: 0,
             read_record: Vec::new(),
             read_record_len: 0,
+            read_in_record: false,
             read_plain: Vec::new(),
             read_plain_offset: 0,
             read_eof: false,
@@ -150,59 +153,61 @@ where
                 return Poll::Ready(Ok(()));
             }
 
-            while this.read_header_len < LENGTH_PREFIX_LEN {
-                let mut scratch = [0u8; LENGTH_PREFIX_LEN];
-                let mut scratch_buf =
-                    ReadBuf::new(&mut scratch[..LENGTH_PREFIX_LEN - this.read_header_len]);
-                match Pin::new(&mut this.reader).poll_read(cx, &mut scratch_buf) {
-                    Poll::Pending => return Poll::Pending,
-                    Poll::Ready(Ok(())) => {
-                        let filled = scratch_buf.filled();
-                        if filled.is_empty() {
-                            return Poll::Ready(Err(io::Error::new(
-                                io::ErrorKind::UnexpectedEof,
-                                "sealed stream ended inside a length prefix",
-                            )));
+            if !this.read_in_record {
+                while this.read_header_len < LENGTH_PREFIX_LEN {
+                    let mut scratch = [0u8; LENGTH_PREFIX_LEN];
+                    let mut scratch_buf =
+                        ReadBuf::new(&mut scratch[..LENGTH_PREFIX_LEN - this.read_header_len]);
+                    match Pin::new(&mut this.reader).poll_read(cx, &mut scratch_buf) {
+                        Poll::Pending => return Poll::Pending,
+                        Poll::Ready(Ok(())) => {
+                            let filled = scratch_buf.filled();
+                            if filled.is_empty() {
+                                return Poll::Ready(Err(io::Error::new(
+                                    io::ErrorKind::UnexpectedEof,
+                                    "sealed stream ended inside a length prefix",
+                                )));
+                            }
+                            this.read_header
+                                [this.read_header_len..this.read_header_len + filled.len()]
+                                .copy_from_slice(filled);
+                            this.read_header_len += filled.len();
                         }
-                        this.read_header[this.read_header_len..this.read_header_len + filled.len()]
-                            .copy_from_slice(filled);
-                        this.read_header_len += filled.len();
+                        Poll::Ready(Err(err)) => return Poll::Ready(Err(err)),
                     }
-                    Poll::Ready(Err(err)) => return Poll::Ready(Err(err)),
                 }
+                let frame_len = u32::from_be_bytes(this.read_header);
+                let frame_len = usize::try_from(frame_len).map_err(|_| invalid_length())?;
+                if !(MIN_RECORD_LEN..=MAX_RECORD_LEN).contains(&frame_len) {
+                    return Poll::Ready(Err(invalid_length()));
+                }
+                this.read_header_len = 0;
+                this.read_record.clear();
+                this.read_record.resize(frame_len, 0);
+                this.read_record_len = 0;
+                this.read_in_record = true;
             }
-            let frame_len = u32::from_be_bytes(this.read_header);
-            let frame_len = usize::try_from(frame_len).map_err(|_| invalid_length())?;
-            if !(MIN_RECORD_LEN..=MAX_RECORD_LEN).contains(&frame_len) {
-                return Poll::Ready(Err(invalid_length()));
-            }
-            this.read_header_len = 0;
-            this.read_record.clear();
-            this.read_record.resize(frame_len, 0);
-            this.read_record_len = 0;
 
+            // Progress lives in `read_record_len`, so a Pending mid-record resumes here.
+            let frame_len = this.read_record.len();
             while this.read_record_len < frame_len {
-                let remaining = frame_len - this.read_record_len;
-                let take = remaining.min(1024);
-                let mut scratch = [0u8; 1024];
-                let mut scratch_buf = ReadBuf::new(&mut scratch[..take]);
-                match Pin::new(&mut this.reader).poll_read(cx, &mut scratch_buf) {
+                let mut read_buf = ReadBuf::new(&mut this.read_record[this.read_record_len..]);
+                match Pin::new(&mut this.reader).poll_read(cx, &mut read_buf) {
                     Poll::Pending => return Poll::Pending,
                     Poll::Ready(Ok(())) => {
-                        let filled = scratch_buf.filled();
-                        if filled.is_empty() {
+                        let filled = read_buf.filled().len();
+                        if filled == 0 {
                             return Poll::Ready(Err(io::Error::new(
                                 io::ErrorKind::UnexpectedEof,
                                 "sealed stream ended inside a record",
                             )));
                         }
-                        this.read_record[this.read_record_len..this.read_record_len + filled.len()]
-                            .copy_from_slice(filled);
-                        this.read_record_len += filled.len();
+                        this.read_record_len += filled;
                     }
                     Poll::Ready(Err(err)) => return Poll::Ready(Err(err)),
                 }
             }
+            this.read_in_record = false;
 
             let record = std::mem::take(&mut this.read_record);
             this.read_record_len = 0;

@@ -476,7 +476,9 @@ impl Node {
             }
             Err(err) => {
                 crate::netdebug::log(format!("visit_callback_skip target={target} err={err}"));
-                (after_helper, false)
+                // Keep the helper-bridge flag when callback visit is unavailable;
+                // clearing it made guests speak plain PSH2 over a sealed bridge.
+                (after_helper, via_helper)
             }
         }
     }

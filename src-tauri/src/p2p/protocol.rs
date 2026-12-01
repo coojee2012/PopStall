@@ -101,10 +101,10 @@ impl StallHandler {
             let peer = peer.clone();
             let host_secret = host_secret.clone();
             tokio::spawn(async move {
-                if stream_slots.try_acquire_owned().is_err() {
+                let Ok(_permit) = stream_slots.try_acquire_owned() else {
                     let _ = send.finish();
                     return;
-                }
+                };
                 let identity = HandshakeIdentity::new(host_secret);
                 let (_trust, keys) =
                     match helper_handshake_accept_peer(&mut recv, &mut send, helper, &identity)
@@ -168,10 +168,10 @@ impl StallHandler {
             let trust = trust.clone();
             let identity = HandshakeIdentity::new(host_secret.clone());
             tokio::spawn(async move {
-                if stream_slots.try_acquire_owned().is_err() {
+                let Ok(_permit) = stream_slots.try_acquire_owned() else {
                     let _ = send.finish();
                     return;
-                }
+                };
                 if let Err(err) = handle_sealed_stream(
                     target, bandwidth, traffic, integrity, peer, trust, identity, send, recv,
                 )
@@ -224,10 +224,10 @@ impl ProtocolHandler for StallHandler {
             let host_secret = host_secret.clone();
             tokio::spawn(async move {
                 let mut send = send;
-                if stream_slots.try_acquire_owned().is_err() {
+                let Ok(_permit) = stream_slots.try_acquire_owned() else {
                     let _ = write_text(&mut send, 503, "这个摊位的并发请求已满").await;
                     return;
-                }
+                };
                 if let Err(err) = handle_visitor_stream(
                     target,
                     bandwidth,
