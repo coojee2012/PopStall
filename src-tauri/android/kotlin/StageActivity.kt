@@ -105,6 +105,7 @@ class StageActivity : Activity() {
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            setMediaPlaybackRequiresUserGesture(false)
             allowFileAccess = false
             allowContentAccess = false
             allowFileAccessFromFileURLs = false

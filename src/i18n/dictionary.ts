@@ -402,6 +402,8 @@ export const EN: Record<string, string> = {
     "Pick a chapter on the left to read. Line width is about 65–72ch; font size and paper color are set in the gallery toolbar.",
   "选文件夹或映射端口，广场上的人就能进来。": "Choose a folder or mapped port, and people in the plaza can enter.",
   "闪摊": "PopStall",
+  "本地开摊，点对点串门": "Open a local stall. Visit peer to peer.",
+  "点击任意处继续": "Click anywhere to continue",
   "限速": "Limit",
   "需检查": "Check needed",
   "顶栏右侧是唯一主入口。选文件夹或映射端口，分享码发出去就能串门。":

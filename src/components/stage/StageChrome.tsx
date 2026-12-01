@@ -30,7 +30,18 @@ export function StageChrome({
   const isSite = kind === "site" || kind === "app";
 
   return (
-    <div ref={chromeRef} className="relative z-50 shrink-0 border-b border-line bg-card">
+    <div ref={chromeRef} className="relative z-50 shrink-0 border-b border-line bg-card/95 backdrop-blur-md">
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-px",
+          kind === "music" || kind === "video"
+            ? "bg-gradient-to-r from-transparent via-ember/50 to-transparent"
+            : kind === "novel" || kind === "document"
+              ? "bg-gradient-to-r from-transparent via-ink/20 to-transparent"
+              : "bg-gradient-to-r from-transparent via-pine/35 to-transparent",
+        )}
+      />
       <header className="flex h-14 items-center gap-2 px-3 sm:h-12 sm:gap-3 sm:px-4">
         <button
           type="button"

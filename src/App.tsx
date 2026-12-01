@@ -25,6 +25,10 @@ import { StatusCapsule } from "./components/studio/StatusCapsule";
 import { TalkRoom } from "./components/talk/TalkRoom";
 import { ToastHost } from "./components/ui/toast";
 import { AppShell } from "./components/shell/AppShell";
+import {
+  OpeningSplash,
+  shouldShowOpeningSplash,
+} from "./components/splash/OpeningSplash";
 import { usePlazaStore, startPlaza } from "./stores/plaza";
 import { startRoute } from "./stores/route";
 import { startTalk, useTalkStore } from "./stores/talk";
@@ -45,6 +49,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [codeOpen, setCodeOpen] = useState(false);
+  const [splash, setSplash] = useState(() => shouldShowOpeningSplash());
   const composing = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -315,26 +320,31 @@ export default function App() {
     );
 
   return (
-    <AppShell
-      header={header}
-      sidebar={
-        <div className="flex min-h-0 flex-col">
-          <nav className="flex shrink-0 flex-col gap-0.5 px-3 pt-3 pb-2 xl:px-3">{navigation}</nav>
-          <div className="mt-auto flex flex-col gap-1 px-3 pt-4 pb-4 xl:px-3">{sidebarFooter}</div>
-        </div>
-      }
-      mobileNav={bottomNavigation}
-      banner={banner}
-      overlay={
-        <>
-          {stage ? <StageView /> : null}
-          {codeOpen ? <CodeDialog onClose={() => setCodeOpen(false)} /> : null}
-          <ToastHost />
-        </>
-      }
-    >
-      {body}
-    </AppShell>
+    <>
+      {splash ? <OpeningSplash onDone={() => setSplash(false)} /> : null}
+      <div className={cn(!splash && "shell-rise", "h-full min-h-0")}>
+        <AppShell
+          header={header}
+          sidebar={
+            <div className="flex min-h-0 flex-col">
+              <nav className="flex shrink-0 flex-col gap-0.5 px-3 pt-3 pb-2 xl:px-3">{navigation}</nav>
+              <div className="mt-auto flex flex-col gap-1 px-3 pt-4 pb-4 xl:px-3">{sidebarFooter}</div>
+            </div>
+          }
+          mobileNav={bottomNavigation}
+          banner={banner}
+          overlay={
+            <>
+              {stage ? <StageView /> : null}
+              {codeOpen ? <CodeDialog onClose={() => setCodeOpen(false)} /> : null}
+              <ToastHost />
+            </>
+          }
+        >
+          {body}
+        </AppShell>
+      </div>
+    </>
   );
 }
 

@@ -112,8 +112,12 @@ export function TalkRoom() {
   }
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex shrink-0 flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-5">
+    <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(720px_180px_at_12%_-20%,rgba(180,83,9,0.12),transparent_60%)]"
+      />
+      <header className="relative z-[1] flex shrink-0 flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-5">
         <div>
           <h2 className="font-serif text-2xl font-medium tracking-tight sm:text-3xl">{t("夜谈")}</h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-muted">{t("用你自己的名字说话。对方还开着摊的话，名字底下有一扇门。")}</p>
@@ -126,13 +130,15 @@ export function TalkRoom() {
           const node = event.currentTarget;
           stick.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
         }}
-        className="plaza-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6"
+        className="plaza-scroll relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6"
       >
         {lines.length === 0 ? (
-          <div className="grid flex-1 place-items-center text-center">
-            <div>
+          <div className="talk-empty-in grid flex-1 place-items-center text-center">
+            <div className="rounded-3xl border border-line bg-card/80 px-8 py-8 shadow-[0_16px_40px_rgba(28,25,23,0.04)] backdrop-blur-sm">
               <p className="font-serif text-2xl">{nick ? t("还没有人说话") : t("先起个名字")}</p>
-              <p className="mt-2 text-sm leading-6 text-muted">{nick ? t("说一句，在线的人就能接着看见。") : t("名字会跟着你的话走。摊名不再当作称呼。")}</p>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-muted">
+                {nick ? t("说一句，在线的人就能接着看见。") : t("名字会跟着你的话走。摊名不再当作称呼。")}
+              </p>
             </div>
           </div>
         ) : (
@@ -143,8 +149,17 @@ export function TalkRoom() {
               const spoken = line.mine ? nick || spokenNames.get(line.senderId) || "" : spokenNames.get(line.senderId) || line.name;
               const label = spoken || (line.mine ? t("我") : shortId(line.senderId));
               const stall = line.mine ? undefined : (stallById.get(line.senderId) ?? previewStall(line.senderId, platform === "browser"));
+              const recent = index >= lines.length - 8;
               return (
-                <article key={line.id} className={cn("flex gap-2", line.mine ? "justify-end" : "justify-start")}>
+                <article
+                  key={line.id}
+                  className={cn(
+                    "flex gap-2",
+                    line.mine ? "justify-end" : "justify-start",
+                    recent && "talk-line-in",
+                  )}
+                  style={recent ? { animationDelay: `${Math.min(7, lines.length - 1 - index) * 28}ms` } : undefined}
+                >
                   {line.mine ? null : showName ? <Face name={label} seed={line.senderId} /> : <span className="size-8 shrink-0" />}
                   <div className={cn("max-w-[84%] sm:max-w-[78%]", line.mine && "text-right")}>
                     {showName ? (
@@ -163,8 +178,10 @@ export function TalkRoom() {
                     ) : null}
                     <p
                       className={cn(
-                        "inline-block rounded-[1.25rem] px-3.5 py-2 text-left text-sm leading-6",
-                        line.mine ? "rounded-br-md bg-ink text-paper" : "rounded-bl-md border border-line bg-card",
+                        "inline-block rounded-[1.25rem] px-3.5 py-2 text-left text-sm leading-6 shadow-[0_1px_2px_rgba(28,25,23,0.04)]",
+                        line.mine
+                          ? "rounded-br-md bg-ink text-paper"
+                          : "rounded-bl-md border border-line bg-card",
                       )}
                     >
                       {line.text}
@@ -178,13 +195,13 @@ export function TalkRoom() {
         )}
       </div>
       <form
-        className="shrink-0 border-t border-line px-4 py-3 sm:px-6 sm:py-4"
+        className="relative z-[1] shrink-0 border-t border-line bg-card/90 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 rounded-full border border-line bg-sidebar/80 p-1.5 shadow-[0_8px_24px_rgba(28,25,23,0.05)]">
           <input
             value={draft}
             maxLength={200}
@@ -204,9 +221,9 @@ export function TalkRoom() {
                 void submit();
               }
             }}
-            className="focus-ring min-touch min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-base sm:text-sm disabled:opacity-60"
+            className="focus-ring min-touch min-w-0 flex-1 rounded-full border-0 bg-transparent px-3 text-base outline-none sm:text-sm disabled:opacity-60"
           />
-          <Button type="submit" disabled={!desktop || sending || draft.trim().length === 0}>
+          <Button type="submit" disabled={!desktop || sending || draft.trim().length === 0} className="shrink-0">
             {sending ? t("送出") : t("发送")}
           </Button>
         </div>
