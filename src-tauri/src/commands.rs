@@ -417,7 +417,7 @@ pub async fn place_stage_bounds(
 
 #[tauri::command]
 pub async fn close_stage(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    dismiss_stage(&app, &state).await;
+    dismiss_stage(&app, &state, true).await;
     Ok(())
 }
 
@@ -568,8 +568,8 @@ async fn open_preview_inner(
 ) -> anyhow::Result<StageInfo> {
     let port = loopback_port(&url)?;
     let label = next_stage_label();
+    dismiss_stage(app, state, true).await;
     attach_stage(app, &label, &url, port)?;
-    dismiss_stage(app, state).await;
     let title = title.trim();
     let title = if title.is_empty() {
         "本机预览".to_string()
@@ -656,12 +656,17 @@ async fn open_connection_stage(
     };
     let label = next_stage_label();
     let proxy_url = proxy.url();
+    // Close the previous stage first (by its label). Attaching then dismissing
+    // races on Android: StageActivity.close() used to finish the newest activity
+    // and leave MainActivity's empty StageView — a black/blank screen when
+    // switching to a helper relay.
+    let keep_helper = matches!(link.trust, PathTrust::HelperBridge { .. });
+    dismiss_stage(app, state, !keep_helper).await;
     if let Err(err) = attach_stage(app, &label, &proxy_url, proxy.port) {
         proxy.shutdown();
         link.connection.close(0u8.into(), b"stage failed");
         return Err(err);
     }
-    dismiss_stage(app, state).await;
     *state.stage.lock().await = Some(StageSession {
         label: label.clone(),
         guest: Some(GuestSession {
@@ -762,7 +767,7 @@ fn stall_blurb(site: &StaticHost) -> (String, String) {
     (title.to_string(), site.mode_label.clone())
 }
 
-async fn dismiss_stage(app: &AppHandle, state: &AppState) {
+async fn dismiss_stage(app: &AppHandle, state: &AppState, clear_helper: bool) {
     let previous = state.stage.lock().await.take();
     if let Some(stage) = previous {
         close_stage_view(app, &stage.label);
@@ -770,8 +775,10 @@ async fn dismiss_stage(app: &AppHandle, state: &AppState) {
             guest.shutdown();
         }
     }
-    if let Some(node) = state.started_node() {
-        node.clear_via_helper();
+    if clear_helper {
+        if let Some(node) = state.started_node() {
+            node.clear_via_helper();
+        }
     }
 }
 

@@ -3,12 +3,15 @@ package app.popstall.android
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -31,12 +34,21 @@ class StageActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var webView: WebView? = null
+    private var rootLayout: FrameLayout? = null
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var stageLabel: String = ""
     private var stageUrl: String = ""
     private var stagePort: Int = -1
     private var pendingSave: SaveRequest? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Video layers need GPU composition; some OEM builds default StageActivity soft.
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        )
 
         val rawUrl = intent.getStringExtra(EXTRA_URL)
         val label = intent.getStringExtra(EXTRA_LABEL)?.takeIf { it.isNotEmpty() } ?: "Stage"
@@ -54,20 +66,28 @@ class StageActivity : Activity() {
             return
         }
 
+        stageLabel = label
         stageUrl = rawUrl
         stagePort = port
         title = label
         activeRef = WeakReference(this)
+        liveByLabel[label] = WeakReference(this)
 
+        val root = FrameLayout(this)
+        rootLayout = root
         val view = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
+            // Match exhibit paper so a brief load flash is not a black screen.
+            setBackgroundColor(Color.parseColor("#F3ECDF"))
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             configure(this)
         }
         webView = view
-        setContentView(view)
+        root.addView(view)
+        setContentView(root)
         view.loadUrl(stageUrl)
     }
 
@@ -77,21 +97,33 @@ class StageActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (customView != null) {
+            hideCustomView()
+        }
         webView?.let { view ->
             view.stopLoading()
             (view.parent as? ViewGroup)?.removeView(view)
             view.destroy()
         }
         webView = null
+        rootLayout = null
         pendingSave = null
         if (activeRef?.get() === this) {
             activeRef = null
+        }
+        val mapped = liveByLabel[stageLabel]?.get()
+        if (mapped === this || mapped == null) {
+            liveByLabel.remove(stageLabel)
         }
         super.onDestroy()
     }
 
     @Suppress("MissingSuperCall", "DEPRECATION")
     override fun onBackPressed() {
+        if (customView != null) {
+            hideCustomView()
+            return
+        }
         val view = webView
         if (view != null && view.canGoBack()) {
             view.goBack()
@@ -105,6 +137,7 @@ class StageActivity : Activity() {
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            loadsImagesAutomatically = true
             setMediaPlaybackRequiresUserGesture(false)
             allowFileAccess = false
             allowContentAccess = false
@@ -112,7 +145,8 @@ class StageActivity : Activity() {
             allowUniversalAccessFromFileURLs = false
             javaScriptCanOpenWindowsAutomatically = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            cacheMode = WebSettings.LOAD_NO_CACHE
+            // LOAD_NO_CACHE breaks HTML media buffering on several Android WebView builds.
+            cacheMode = WebSettings.LOAD_DEFAULT
             setSupportMultipleWindows(false)
         }
         view.webViewClient = StageWebViewClient()
@@ -123,7 +157,44 @@ class StageActivity : Activity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?,
             ): Boolean = false
+
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (customView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                val root = rootLayout ?: run {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                webView?.visibility = View.GONE
+                root.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+
+            override fun onHideCustomView() {
+                hideCustomView()
+            }
         }
+    }
+
+    private fun hideCustomView() {
+        val root = rootLayout
+        val view = customView
+        if (root != null && view != null) {
+            root.removeView(view)
+        }
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        webView?.visibility = View.VISIBLE
     }
 
     private inner class StageWebViewClient : WebViewClient() {
@@ -270,6 +341,7 @@ class StageActivity : Activity() {
         const val EXTRA_PORT = "port"
 
         private const val LOOPBACK_HOST = "127.0.0.1"
+        private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "[::1]", "::1")
         private const val SAVE_AS_PATH = "/_stall/save-as"
         private const val MEDIA_PREFIX = "/media/"
         private const val MAX_PATH_BYTES = 2048
@@ -284,6 +356,9 @@ class StageActivity : Activity() {
         @Volatile
         private var activeRef: WeakReference<StageActivity>? = null
 
+        private val liveByLabel =
+            java.util.concurrent.ConcurrentHashMap<String, WeakReference<StageActivity>>()
+
         /** Weak static handle for a Tauri plugin that needs direct access on the main thread. */
         val activeReference: WeakReference<StageActivity>?
             get() = activeRef
@@ -293,7 +368,7 @@ class StageActivity : Activity() {
         fun launch(context: Context, url: String, label: String, port: Int) {
             require(port in 1..65535) { "Stage port must be between 1 and 65535" }
             require(isAllowedOrigin(Uri.parse(url), port)) {
-                "Stage URL must use http://$LOOPBACK_HOST:$port"
+                "Stage URL must use http://127.0.0.1:$port (or localhost)"
             }
             val intent = Intent(context, StageActivity::class.java).apply {
                 putExtra(EXTRA_URL, url)
@@ -306,14 +381,32 @@ class StageActivity : Activity() {
             context.startActivity(intent)
         }
 
-        /** Safe to call from a Tauri plugin thread; finishes the most recently resumed stage. */
-        fun close() {
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                activeRef?.get()?.finish()
-            } else {
-                Handler(Looper.getMainLooper()).post {
+        /**
+         * Finish a stage by label. Closing the “active” activity blindly races with
+         * openStage during helper switches and finishes the brand-new StageActivity
+         * (blank MainActivity underlay = 黑屏).
+         */
+        fun close(label: String? = null) {
+            val run = Runnable {
+                if (label.isNullOrEmpty()) {
                     activeRef?.get()?.finish()
+                    return@Runnable
                 }
+                val target = liveByLabel[label]?.get()
+                if (target != null) {
+                    target.finish()
+                    return@Runnable
+                }
+                // Fallback for activities created before label tracking existed.
+                val active = activeRef?.get()
+                if (active != null && active.stageLabel == label) {
+                    active.finish()
+                }
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                run.run()
+            } else {
+                Handler(Looper.getMainLooper()).post(run)
             }
         }
 
@@ -327,7 +420,9 @@ class StageActivity : Activity() {
             if (uri.userInfo?.isNotEmpty() == true) {
                 return false
             }
-            if (uri.host != LOOPBACK_HOST || uri.port != port) {
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+            // Some WebView media stacks rewrite 127.0.0.1 → localhost; both are loopback.
+            if (host !in LOOPBACK_HOSTS || uri.port != port) {
                 return false
             }
             return uri.toString().none { it.isISOControl() }

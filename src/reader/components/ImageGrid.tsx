@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, Download, Maximize, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import FadeIn from "../../components/bits/FadeIn";
+import SpotlightCard from "../../components/bits/SpotlightCard";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { t } from "../i18n";
@@ -87,45 +89,65 @@ export function ImageGrid() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col" style={paperStyle(paper)}>
-      <div className="border-b px-4 py-3">
-        <label className="flex items-center gap-2 rounded-full border border-current/15 px-3 py-2">
+    <div className="relative flex h-full min-h-0 flex-col" style={paperStyle(paper)}>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-80"
+      >
+        <div className="absolute left-[-10%] top-[-15%] h-[40%] w-[50%] rounded-full bg-[radial-gradient(circle,rgba(180,83,9,0.12),transparent_70%)] blur-2xl" />
+      </div>
+      <div className="relative z-10 border-b border-current/10 px-4 py-3 backdrop-blur-[2px]">
+        <label className="flex items-center gap-2 rounded-full border border-current/12 bg-white/40 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
           <input
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:opacity-50"
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("找文件名")}
             value={query}
           />
         </label>
-        <p className="mt-2 text-xs opacity-70">{t("点开看原图，可缩放拖拽，也可下载。")}</p>
+        <p className="mt-2 text-[11px] leading-relaxed opacity-65">{t("点开看原图，可缩放拖拽，也可下载。")}</p>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {shown.map((item, index) => (
-            <button
-              aria-label={displayName(item.title, 40)}
-              className="focus-ring group relative aspect-square overflow-hidden rounded-xl border border-current/10 bg-black/5"
+            <FadeIn
+              as="div"
+              blur
+              delayMs={Math.min(index, 20) * 24}
               key={item.path}
-              onClick={() => {
-                setLightbox({ item, index });
-                resetView();
-              }}
-              type="button"
             >
-              <img
-                alt={displayName(item.title, 40)}
-                className="size-full object-cover transition-transform group-hover:scale-105"
-                loading="lazy"
-                onError={() => {
-                  setFailedThumbs((previous) => new Set(previous).add(item.path));
-                }}
-                src={failedThumbs.has(item.path) ? item.path : thumbPath(item.path)}
-              />
-              <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-left text-[10px] text-white">
-                {displayName(item.title, 24)}
-              </span>
-            </button>
+              <SpotlightCard
+                className="rounded-2xl border border-current/10 bg-black/[0.03] shadow-[0_10px_28px_rgba(36,25,16,0.06)]"
+                size={180}
+                spotlightColor="rgba(180, 83, 9, 0.2)"
+              >
+                <button
+                  aria-label={displayName(item.title, 40)}
+                  className="focus-ring group relative aspect-square w-full overflow-hidden rounded-2xl"
+                  onClick={() => {
+                    setLightbox({ item, index });
+                    resetView();
+                  }}
+                  type="button"
+                >
+                  <img
+                    alt={displayName(item.title, 40)}
+                    className="size-full object-cover transition duration-500 ease-out group-hover:scale-[1.04]"
+                    loading="lazy"
+                    onError={() => {
+                      setFailedThumbs((previous) => new Set(previous).add(item.path));
+                    }}
+                    src={failedThumbs.has(item.path) ? item.path : thumbPath(item.path)}
+                  />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-2.5 pb-2 pt-8 text-left text-[11px] text-white">
+                    <span className="block truncate font-medium tracking-tight">
+                      {displayName(item.title, 28)}
+                    </span>
+                  </span>
+                </button>
+              </SpotlightCard>
+            </FadeIn>
           ))}
         </div>
       </div>
@@ -134,7 +156,7 @@ export function ImageGrid() {
         <div
           aria-label={t("关闭")}
           aria-modal="true"
-          className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white"
+          className="fixed inset-0 z-50 flex flex-col bg-black/92 text-white backdrop-blur-sm"
           role="dialog"
         >
           <header className="safe-top flex items-center gap-2 px-3 py-2">

@@ -206,6 +206,41 @@ a,
   animation: pulse-live 2.2s ease-in-out infinite;
 }
 
+@keyframes bits-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.bits-stagger {
+  animation: bits-stagger-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spotlight-card {
+  transform: translateZ(0);
+}
+
+@keyframes reader-pulse-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.reader-playing-glow {
+  animation: reader-pulse-glow 3.6s ease-in-out infinite;
+}
+
 @keyframes brand-reveal-in {
   from {
     opacity: 0;
@@ -321,7 +356,9 @@ a,
   .splash-tagline,
   .shell-rise,
   .talk-line-in,
-  .talk-empty-in {
+  .talk-empty-in,
+  .bits-stagger,
+  .reader-playing-glow {
     animation: none;
     opacity: 1;
     filter: none;

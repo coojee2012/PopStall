@@ -34,6 +34,8 @@ ACTIVITY_NAME_ATTR: Final[str] = f"{{{ANDROID_NS}}}name"
 ACTIVITY_EXPORTED_ATTR: Final[str] = f"{{{ANDROID_NS}}}exported"
 SOFT_INPUT_MODE_ATTR: Final[str] = f"{{{ANDROID_NS}}}windowSoftInputMode"
 SOFT_INPUT_MODE_VALUE: Final[str] = "adjustResize"
+HARDWARE_ACCELERATED_ATTR: Final[str] = f"{{{ANDROID_NS}}}hardwareAccelerated"
+HARDWARE_ACCELERATED_VALUE: Final[str] = "true"
 STAGE_ACTIVITY_NAME: Final[str] = "app.popstall.android.StageActivity"
 GRADLE_PROPERTIES = GENERATED_ANDROID / "gradle.properties"
 APP_BUILD_GRADLE = GENERATED_ANDROID / "app" / "build.gradle.kts"
@@ -117,6 +119,7 @@ def patch_manifest(manifest: Path) -> int | None:
             {
                 ACTIVITY_NAME_ATTR: STAGE_ACTIVITY_NAME,
                 ACTIVITY_EXPORTED_ATTR: "false",
+                HARDWARE_ACCELERATED_ATTR: HARDWARE_ACCELERATED_VALUE,
             },
         )
         changed = True
@@ -125,6 +128,13 @@ def patch_manifest(manifest: Path) -> int | None:
             continue
         if element.get(SOFT_INPUT_MODE_ATTR) != SOFT_INPUT_MODE_VALUE:
             element.set(SOFT_INPUT_MODE_ATTR, SOFT_INPUT_MODE_VALUE)
+            changed = True
+        # Stage WebView media needs GPU; pin it even if the OEM application default flips.
+        if (
+            element.get(ACTIVITY_NAME_ATTR) == STAGE_ACTIVITY_NAME
+            and element.get(HARDWARE_ACCELERATED_ATTR) != HARDWARE_ACCELERATED_VALUE
+        ):
+            element.set(HARDWARE_ACCELERATED_ATTR, HARDWARE_ACCELERATED_VALUE)
             changed = True
 
     if changed:

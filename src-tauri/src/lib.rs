@@ -2,6 +2,7 @@ mod commands;
 mod mobile;
 mod netdebug;
 mod p2p;
+mod paths;
 mod proxy;
 mod security;
 mod server;
@@ -33,6 +34,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            crate::paths::init(&dir);
             crate::netdebug::init(&dir);
             app.manage(AppState::new(dir));
             #[cfg(not(target_os = "android"))]

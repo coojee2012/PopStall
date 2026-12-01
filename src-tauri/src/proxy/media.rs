@@ -595,8 +595,8 @@ impl MediaSlot {
         let (content_type, content_type_rx) = watch::channel(None);
         let (cancel, cancel_rx) = watch::channel(false);
         let seq = MEDIA_FILE_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("popstall-{}-{seq}.media", std::process::id()));
+        // Android cannot write std::env::temp_dir() (/data/local/tmp) → os error 13.
+        let path = crate::paths::media_cache_file(seq);
         let slot = Arc::new(Self {
             key,
             target,

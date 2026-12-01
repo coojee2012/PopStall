@@ -1,13 +1,15 @@
 import { Download, Music2, Repeat, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import SpotlightCard from "../../components/bits/SpotlightCard";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { t } from "../i18n";
 import { displayName, formatSize } from "../lib/catalog";
 import { isTypingTarget } from "../lib/download";
-import { paperStyle } from "../paper";
+import { isAndroidWebView, mediaMimeFromPath, playElement, warmMediaCache } from "../lib/playback";
 import { useReader } from "../store";
+import { MediaRow, MediaShell } from "./MediaShell";
 
 export function MusicList() {
   const query = useReader((state) => state.query);
@@ -35,6 +37,7 @@ export function MusicList() {
   }, []);
 
   const index = shown.findIndex((item) => item.path === selectedPath);
+  const selected = index >= 0 ? shown[index] : null;
 
   const step = (delta: number) => {
     if (shown.length === 0) return;
@@ -46,31 +49,55 @@ export function MusicList() {
   async function open(item: (typeof shown)[number]): Promise<void> {
     const token = ++tokenRef.current;
     setSelectedPath(item.path);
-    setAudioUrl(null);
     setPlaying(false);
     setStatus(t("正在打开"));
     if (urlRef.current) {
       URL.revokeObjectURL(urlRef.current);
       urlRef.current = null;
     }
+
+    const audio = audioRef.current;
+    if (!audio) {
+      setStatus(t("播不了"));
+      return;
+    }
+    audio.pause();
+    audio.src = item.path;
+    setAudioUrl(item.path);
+    setStatus(t("正在接通"));
+
     try {
-      const response = await fetch(item.path);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
+      await playElement(audio);
+      if (token === tokenRef.current) setStatus(t("正在听"));
+    } catch (first) {
       if (token !== tokenRef.current) return;
-      const url = URL.createObjectURL(blob);
-      urlRef.current = url;
-      setAudioUrl(url);
-      setStatus(t("准备好了"));
-      window.requestAnimationFrame(() => {
-        const audio = audioRef.current;
-        if (!audio || token !== tokenRef.current) return;
-        void audio.play().then(() => setStatus(t("正在听"))).catch(() => {
-          setStatus(t("点曲目开始听 · 不会自动出声"));
-        });
-      });
-    } catch {
-      if (token === tokenRef.current) setStatus(t("播不了"));
+      setStatus(t("直连播不了，改缓冲整段…"));
+      try {
+        const warmed = await warmMediaCache(item.path);
+        if (token !== tokenRef.current) return;
+        if (isAndroidWebView()) {
+          audio.src = item.path;
+          setAudioUrl(item.path);
+          await playElement(audio);
+          if (token === tokenRef.current) setStatus(t("正在听"));
+          return;
+        }
+        const mime = mediaMimeFromPath(item.path, warmed.mime);
+        const blob = new Blob([warmed.buffer], { type: mime });
+        const url = URL.createObjectURL(blob);
+        urlRef.current = url;
+        audio.src = url;
+        setAudioUrl(url);
+        await playElement(audio);
+        if (token === tokenRef.current) setStatus(t("正在听"));
+      } catch (error) {
+        if (token !== tokenRef.current) return;
+        const detail =
+          (error instanceof Error && error.message) ||
+          (first instanceof Error && first.message) ||
+          "";
+        setStatus(detail ? `${t("播不了")} · ${detail}` : t("播不了"));
+      }
     }
   }
 
@@ -90,102 +117,108 @@ export function MusicList() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [lightbox]);
 
-  const selected = index >= 0 ? shown[index] : null;
-
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row" style={paperStyle(paper)}>
-      <aside className="flex min-h-0 w-full flex-col border-b md:w-[20rem] md:shrink-0 md:border-b-0 md:border-r">
-        <div className="space-y-2 border-b px-4 py-3">
-          <label className="flex items-center gap-2 rounded-full border border-current/15 px-3 py-2">
-            <Music2 className="size-4 shrink-0 opacity-70" />
-            <input
-              autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("找曲目")}
-              value={query}
+    <MediaShell
+      hint={t("点一首听；下载会弹出系统保存位置。")}
+      icon={<Music2 className="size-4 shrink-0 opacity-70" />}
+      list={
+        <ul className="space-y-1">
+          {shown.map((item, row) => (
+            <MediaRow
+              active={selectedPath === item.path}
+              index={row}
+              key={item.path}
+              meta={formatSize(item.size)}
+              onClick={() => void open(item)}
+              title={displayName(item.title, 36)}
             />
-          </label>
-          <p className="text-xs opacity-70">{t("点一首听；下载会弹出系统保存位置。")}</p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <ul className="space-y-1">
-            {shown.map((item) => (
-              <li key={item.path}>
-                <button
-                  aria-current={selectedPath === item.path ? "true" : undefined}
-                  className={cn(
-                    "focus-ring min-touch flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px]",
-                    selectedPath === item.path ? "bg-current/10 font-medium" : "hover:bg-current/5",
-                  )}
-                  onClick={() => void open(item)}
-                  type="button"
+          ))}
+        </ul>
+      }
+      onQuery={setQuery}
+      paper={paper}
+      placeholder={t("找曲目")}
+      playing={playing}
+      query={query}
+      stage={
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-5 md:p-8">
+          <SpotlightCard
+            className="w-full max-w-xl rounded-[1.75rem] border border-current/10 bg-white/45 p-6 shadow-[0_24px_60px_rgba(36,25,16,0.08)] backdrop-blur-md"
+            size={280}
+            spotlightColor="rgba(180, 83, 9, 0.18)"
+          >
+            <div className="relative">
+              <div
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute left-1/2 top-2 h-28 w-28 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(180,83,9,0.2),transparent_70%)] blur-xl",
+                  playing && "reader-playing-glow",
+                )}
+              />
+              <p className="relative text-center text-[11px] tracking-wide opacity-55">{status}</p>
+              <p className="relative mt-2 truncate text-center font-serif text-[1.35rem] font-medium tracking-tight">
+                {selected ? displayName(selected.title, 48) : t("选一首")}
+              </p>
+              <p className="relative mt-1 text-center text-[11px] opacity-55">
+                {selected ? formatSize(selected.size) : "—"}
+              </p>
+              <audio
+                className="relative mt-5 w-full"
+                controls
+                loop={loop}
+                onEnded={() => {
+                  if (!loop) setStatus(t("最后一首听完了"));
+                }}
+                onPause={() => setPlaying(false)}
+                onPlay={() => {
+                  setPlaying(true);
+                  setStatus(t("正在听"));
+                }}
+                ref={audioRef}
+                src={audioUrl ?? undefined}
+              />
+              <div className="relative mt-5 flex flex-wrap items-center justify-center gap-2">
+                <Button disabled={index <= 0} onClick={() => step(-1)} size="sm" variant="quiet">
+                  <SkipBack className="size-4" />
+                  {t("上一首")}
+                </Button>
+                <Button
+                  aria-pressed={loop}
+                  onClick={() => setLoop(!loop)}
+                  size="sm"
+                  variant={loop ? "soft" : "quiet"}
                 >
-                  <span className="min-w-0 flex-1 truncate">{displayName(item.title, 36)}</span>
-                  <span className="shrink-0 text-[10px] opacity-60">{formatSize(item.size)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <Repeat className="size-4" />
+                  {loop ? t("循环·开") : t("循环")}
+                </Button>
+                <Button
+                  disabled={index < 0 || index >= shown.length - 1}
+                  onClick={() => step(1)}
+                  size="sm"
+                  variant="quiet"
+                >
+                  <SkipForward className="size-4" />
+                  {t("下一首")}
+                </Button>
+                <Button
+                  disabled={!selected || downloadBusy[selected.path] === true}
+                  onClick={() => {
+                    if (selected) download(selected);
+                  }}
+                  size="sm"
+                  variant="quiet"
+                >
+                  <Download className="size-4" />
+                  {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
+                </Button>
+              </div>
+              <p className="relative mt-4 text-center text-[11px] opacity-55">
+                {playing ? t("正在听") : t("已暂停")}
+              </p>
+            </div>
+          </SpotlightCard>
         </div>
-      </aside>
-
-      <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6">
-        <div className="w-full max-w-xl">
-          <p className="text-center text-xs opacity-70">{status}</p>
-          <p className="mt-1 truncate text-center text-sm font-medium">
-            {selected ? displayName(selected.title, 48) : t("选一首")}
-          </p>
-          <audio
-            className="mt-4 w-full"
-            controls
-            loop={loop}
-            onEnded={() => {
-              if (!loop) setStatus(t("最后一首听完了"));
-            }}
-            onPause={() => setPlaying(false)}
-            onPlay={() => {
-              setPlaying(true);
-              setStatus(t("正在听"));
-            }}
-            ref={audioRef}
-            src={audioUrl ?? undefined}
-          />
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Button disabled={index <= 0} onClick={() => step(-1)} size="sm" variant="quiet">
-              <SkipBack className="size-4" />
-              {t("上一首")}
-            </Button>
-            <Button
-              aria-pressed={loop}
-              onClick={() => setLoop(!loop)}
-              size="sm"
-              variant={loop ? "soft" : "quiet"}
-            >
-              <Repeat className="size-4" />
-              {loop ? t("循环·开") : t("循环")}
-            </Button>
-            <Button disabled={index < 0 || index >= shown.length - 1} onClick={() => step(1)} size="sm" variant="quiet">
-              <SkipForward className="size-4" />
-              {t("下一首")}
-            </Button>
-            <Button
-              disabled={!selected || downloadBusy[selected.path] === true}
-              onClick={() => {
-                if (selected) download(selected);
-              }}
-              size="sm"
-              variant="quiet"
-            >
-              <Download className="size-4" />
-              {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
-            </Button>
-          </div>
-          <p className="mt-3 text-center text-[11px] opacity-60">
-            {playing ? t("正在听") : t("已暂停")}
-          </p>
-        </div>
-      </section>
-    </div>
+      }
+    />
   );
 }

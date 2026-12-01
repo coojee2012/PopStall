@@ -36,6 +36,11 @@ class OpenStageArgs {
     var port: Int = 0
 }
 
+@InvokeArg
+class CloseStageArgs {
+    var label: String = ""
+}
+
 @TauriPlugin
 class SafPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
@@ -47,7 +52,8 @@ class SafPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun closeStage(invoke: Invoke) {
-        StageActivity.close()
+        val args = invoke.parseArgs(CloseStageArgs::class.java)
+        StageActivity.close(args.label.takeIf { it.isNotEmpty() })
         invoke.resolve()
     }
 

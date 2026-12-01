@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import SpotlightCard from "../../components/bits/SpotlightCard";
 import { Button } from "../../components/ui/button";
-import { cn } from "../../lib/utils";
 import { t } from "../i18n";
 import { displayName, formatSize } from "../lib/catalog";
-import { paperStyle } from "../paper";
 import { useReader } from "../store";
+import { MediaRow, MediaShell } from "./MediaShell";
 
 type PdfViewport = { width: number; height: number };
 type PdfPage = {
@@ -148,92 +148,84 @@ export function DocumentReader() {
   const selected = shown.find((item) => item.path === selectedPath) ?? null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row" style={paperStyle(paper)}>
-      <aside className="flex min-h-0 w-full flex-col border-b md:w-[20rem] md:shrink-0 md:border-b-0 md:border-r">
-        <div className="space-y-2 border-b px-4 py-3">
-          <label className="flex items-center gap-2 rounded-full border border-current/15 px-3 py-2">
-            <FileText className="size-4 shrink-0 opacity-70" />
-            <input
-              autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("找文件名")}
-              value={query}
+    <MediaShell
+      hint={t("选一份打开；下载会弹出系统保存位置。")}
+      icon={<FileText className="size-4 shrink-0 opacity-70" />}
+      list={
+        <ul className="space-y-1">
+          {shown.map((item, row) => (
+            <MediaRow
+              active={selectedPath === item.path}
+              index={row}
+              key={item.path}
+              meta={formatSize(item.size)}
+              onClick={() => void open(item)}
+              title={displayName(item.title, 36)}
             />
-          </label>
-          <p className="text-xs opacity-70">{t("选一份打开；下载会弹出系统保存位置。")}</p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <ul className="space-y-1">
-            {shown.map((item) => (
-              <li key={item.path}>
-                <button
-                  aria-current={selectedPath === item.path ? "true" : undefined}
-                  className={cn(
-                    "focus-ring min-touch flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px]",
-                    selectedPath === item.path ? "bg-current/10 font-medium" : "hover:bg-current/5",
-                  )}
-                  onClick={() => void open(item)}
-                  type="button"
-                >
-                  <span className="min-w-0 flex-1 truncate">{displayName(item.title, 36)}</span>
-                  <span className="shrink-0 text-[10px] opacity-60">{formatSize(item.size)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
-
-      <section className="flex min-h-0 flex-1 flex-col gap-2 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium">
-              {selected ? displayName(selected.title, 48) : t("选一份文档打开。")}
-            </p>
-            <p className="text-xs opacity-70">{status}</p>
+          ))}
+        </ul>
+      }
+      onQuery={setQuery}
+      paper={paper}
+      placeholder={t("找文件名")}
+      query={query}
+      stage={
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 md:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-serif text-[1.05rem] font-medium tracking-tight">
+                {selected ? displayName(selected.title, 48) : t("选一份文档打开。")}
+              </p>
+              <p className="text-xs opacity-60">{status}</p>
+            </div>
+            <Button
+              disabled={!selected || downloadBusy[selected.path] === true}
+              onClick={() => {
+                if (selected) download(selected);
+              }}
+              size="sm"
+              variant="quiet"
+            >
+              <Download className="size-4" />
+              {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
+            </Button>
           </div>
-          <Button
-            disabled={!selected || downloadBusy[selected.path] === true}
-            onClick={() => {
-              if (selected) download(selected);
-            }}
-            size="sm"
-            variant="quiet"
+          <SpotlightCard
+            className="min-h-0 flex-1 overflow-hidden rounded-[1.35rem] border border-current/10 bg-white/70 shadow-[0_20px_50px_rgba(36,25,16,0.08)]"
+            size={260}
+            spotlightColor="rgba(180, 83, 9, 0.12)"
           >
-            <Download className="size-4" />
-            {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
-          </Button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-current/10 bg-white" ref={viewportRef}>
-          <div className="flex min-h-full items-start justify-center p-3">
-            <canvas className="block max-w-none" ref={canvasRef} />
+            <div className="h-full overflow-auto" ref={viewportRef}>
+              <div className="flex min-h-full items-start justify-center p-4">
+                <canvas className="block max-w-none rounded-md shadow-[0_8px_30px_rgba(0,0,0,0.08)]" ref={canvasRef} />
+              </div>
+            </div>
+          </SpotlightCard>
+          <div className="flex items-center justify-center gap-3">
+            <Button
+              disabled={page <= 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              size="sm"
+              variant="quiet"
+            >
+              <ChevronLeft className="size-4" />
+              {t("上一页")}
+            </Button>
+            <span className="text-xs tabular-nums opacity-70">
+              {t("第 {n} / {m} 页", { n: page, m: Math.max(1, numPages) })}
+            </span>
+            <Button
+              disabled={numPages === 0 || page >= numPages}
+              onClick={() => setPage((value) => Math.min(numPages, value + 1))}
+              size="sm"
+              variant="quiet"
+            >
+              {t("下一页")}
+              <ChevronRight className="size-4" />
+            </Button>
           </div>
         </div>
-        <div className="flex items-center justify-center gap-3">
-          <Button
-            disabled={page <= 1}
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            size="sm"
-            variant="quiet"
-          >
-            <ChevronLeft className="size-4" />
-            {t("上一页")}
-          </Button>
-          <span className="text-xs tabular-nums">
-            {t("第 {n} / {m} 页", { n: page, m: Math.max(1, numPages) })}
-          </span>
-          <Button
-            disabled={numPages === 0 || page >= numPages}
-            onClick={() => setPage((value) => Math.min(numPages, value + 1))}
-            size="sm"
-            variant="quiet"
-          >
-            {t("下一页")}
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-      </section>
-    </div>
+      }
+    />
   );
 }

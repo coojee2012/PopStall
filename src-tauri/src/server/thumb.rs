@@ -66,7 +66,7 @@ fn cache_file_for(path: &Path, meta: &std::fs::Metadata) -> Option<PathBuf> {
         modified,
         meta.len()
     );
-    Some(std::env::temp_dir().join("popstall-thumbs").join(key))
+    Some(crate::paths::thumb_cache_file(&key))
 }
 
 fn fnv1a(bytes: &[u8]) -> u64 {

@@ -308,8 +308,9 @@
   .cinema video {
     display: block;
     flex: 1;
-    min-height: 0;
+    min-height: 12rem;
     width: 100%;
+    height: 100%;
     margin: 0;
     background: #000;
     border-radius: 0.85rem;
@@ -318,7 +319,7 @@
   .screen {
     position: relative;
     flex: 1;
-    min-height: 0;
+    min-height: 12rem;
     border-radius: 1rem;
     overflow: hidden;
     background: #000;
@@ -711,6 +712,128 @@ function fileNameForSave(title, path) {
   if (/\.[A-Za-z0-9]{1,8}$/.test(cleaned)) return cleaned;
   const ext = (fromPath.match(/(\.[A-Za-z0-9]{1,8})$/) || [])[1] || "";
   return cleaned + ext;
+}
+
+/** Android WebView MediaPlayer cannot read blob: URLs (decoder runs outside the page). */
+function isAndroidWebView() {
+  return /Android/i.test(navigator.userAgent || "");
+}
+
+function mediaMimeFromPath(path, fallback) {
+  const ext = String(path || "")
+    .split(/[?#]/)[0]
+    .split(".")
+    .pop()
+    .toLowerCase();
+  const map = {
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    flac: "audio/flac",
+    ogg: "audio/ogg",
+    opus: "audio/ogg",
+    m4a: "audio/mp4",
+    aac: "audio/mp4",
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    mkv: "video/x-matroska",
+    ogv: "video/ogg",
+  };
+  return map[ext] || fallback || "application/octet-stream";
+}
+
+/**
+ * Point a media element at an HTTP URL and wait until playback actually starts.
+ * Do NOT clear+load() an empty src first — that fires MEDIA_ERR_SRC_NOT_SUPPORTED
+ * and our error handlers used to flash “播不了” before the real URL was set.
+ */
+function playHttpMedia(el, path, token, tokenRef) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const stillCurrent = () => tokenRef == null || tokenRef() === token;
+
+    const cleanup = () => {
+      el.removeEventListener("playing", onPlaying);
+      el.removeEventListener("error", onError);
+      window.clearTimeout(timer);
+    };
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+    const onPlaying = () => {
+      if (!stillCurrent()) {
+        finishErr(new Error("已切换曲目"));
+        return;
+      }
+      finishOk();
+    };
+    const onError = () => {
+      if (!stillCurrent()) {
+        finishErr(new Error("已切换曲目"));
+        return;
+      }
+      const code = el.error && el.error.code;
+      const detail =
+        code === 1
+          ? "加载中断"
+          : code === 2
+            ? "网络错误"
+            : code === 3
+              ? "解码失败"
+              : code === 4
+                ? "格式或不被支持的响应"
+                : "播放失败";
+      finishErr(new Error(detail));
+    };
+
+    el.addEventListener("playing", onPlaying);
+    el.addEventListener("error", onError);
+    // serve_audio_complete may wait on P2P; keep this above typical song sizes.
+    const timer = window.setTimeout(() => {
+      finishErr(new Error("接通超时，请再点一次"));
+    }, 120000);
+
+    try {
+      el.pause();
+      el.src = path;
+      const playResult = el.play();
+      if (playResult && typeof playResult.then === "function") {
+        playResult.catch((err) => {
+          // AbortError is normal when we quickly replace src; ignore if superseded.
+          if (!stillCurrent()) {
+            finishErr(new Error("已切换曲目"));
+            return;
+          }
+          if (err && err.name === "AbortError") return;
+          finishErr(err || new Error("无法开始播放"));
+        });
+      }
+    } catch (err) {
+      finishErr(err || new Error("无法开始播放"));
+    }
+  });
+}
+
+async function warmMediaCache(path) {
+  const res = await fetch(path);
+  if (!res.ok) {
+    const detail = (await res.text()).trim().slice(0, 160);
+    throw new Error(detail || ("取媒体失败 " + res.status));
+  }
+  const buf = await res.arrayBuffer();
+  if (!buf.byteLength) throw new Error("拉到的文件是空的");
+  const headerType = (res.headers.get("content-type") || "").split(";")[0].trim();
+  return { buf, mime: mediaMimeFromPath(path, headerType) };
 }
 
 /** Stage webview has no Tauri IPC — navigate to save-as; Rust intercepts and opens a save dialog. */
@@ -1113,10 +1236,6 @@ function renderMusic(root, all, blurb) {
     document.getElementById("kicker").textContent = "播不了";
     sub().textContent = message || "请再点一次";
   }
-  audio.addEventListener("error", () => {
-    const code = audio.error && audio.error.code;
-    if (code === 4) failPlay("格式或响应不被支持，正在改用整段缓冲…");
-  });
   async function playAt(index) {
     if (index < 0 || index >= all.length) return;
     const token = ++playToken;
@@ -1124,7 +1243,7 @@ function renderMusic(root, all, blurb) {
     const item = all[index];
     document.getElementById("kicker").textContent = "正在打开";
     document.getElementById("track-title").textContent = item.title;
-    sub().textContent = "正在拉取 " + formatSize(item.size);
+    sub().textContent = "正在接通 " + formatSize(item.size);
     audio.dataset.title = item.title;
     if (blobUrl) {
       URL.revokeObjectURL(blobUrl);
@@ -1132,22 +1251,32 @@ function renderMusic(root, all, blurb) {
     }
     saveBtn.disabled = false;
     mark();
+    const current = () => playToken;
     try {
-      const res = await fetch(item.path);
+      // HTTP first: Android WebView MediaPlayer cannot play blob: URLs.
+      await playHttpMedia(audio, item.path, token, current);
       if (token !== playToken) return;
-      if (!res.ok) {
-        const detail = (await res.text()).trim().slice(0, 160);
-        throw new Error(detail || ("取歌失败 " + res.status));
+    } catch (first) {
+      if (token !== playToken) return;
+      if (first && /已切换曲目/.test(String(first.message || ""))) return;
+      sub().textContent = "直连播不了，改缓冲整段…";
+      try {
+        const warmed = await warmMediaCache(item.path);
+        if (token !== playToken) return;
+        if (isAndroidWebView()) {
+          await playHttpMedia(audio, item.path, token, current);
+        } else {
+          const blob = new Blob([warmed.buf], { type: warmed.mime });
+          blobUrl = URL.createObjectURL(blob);
+          audio.src = blobUrl;
+          await audio.play();
+        }
+        if (token !== playToken) return;
+      } catch (error) {
+        if (token !== playToken) return;
+        if (error && /已切换曲目/.test(String(error.message || ""))) return;
+        failPlay((error && error.message) || (first && first.message) || "请再点一次");
       }
-      const blob = await res.blob();
-      if (token !== playToken) return;
-      if (!blob.size) throw new Error("拉到的歌是空的");
-      blobUrl = URL.createObjectURL(blob);
-      audio.src = blobUrl;
-      await audio.play();
-    } catch (error) {
-      if (token !== playToken) return;
-      failPlay((error && error.message) || "请再点一次");
     }
   }
   dock.querySelector("#prev").onclick = () => playAt(cursor < 0 ? 0 : cursor - 1);
@@ -1270,12 +1399,13 @@ function renderVideo(root, all, blurb) {
       blobUrl = "";
     }
     mark();
+    const current = () => playToken;
     try {
-      video.src = item.path;
-      await video.play();
+      await playHttpMedia(video, item.path, token, current);
       if (token !== playToken) return;
     } catch (error) {
       if (token !== playToken) return;
+      if (error && /已切换曲目/.test(String(error.message || ""))) return;
       const tooBig = Number(item.size) > 64 * 1024 * 1024;
       if (tooBig) {
         failPlay("播不了：" + ((error && error.message) || "试试 H.264 的 MP4"));
@@ -1283,16 +1413,22 @@ function renderVideo(root, all, blurb) {
       }
       title.textContent = "直连播不了，改缓冲整段…";
       try {
-        const res = await fetch(item.path);
+        // Drain into the MediaHub disk cache, then replay over HTTP.
+        // Android WebView cannot decode blob: media URLs at all.
+        const warmed = await warmMediaCache(item.path);
         if (token !== playToken) return;
-        if (!res.ok) throw new Error("取片失败 " + res.status);
-        const blob = await res.blob();
+        if (isAndroidWebView()) {
+          await playHttpMedia(video, item.path, token, current);
+        } else {
+          const blob = new Blob([warmed.buf], { type: warmed.mime });
+          blobUrl = URL.createObjectURL(blob);
+          video.src = blobUrl;
+          await video.play();
+        }
         if (token !== playToken) return;
-        blobUrl = URL.createObjectURL(blob);
-        video.src = blobUrl;
-        await video.play();
       } catch (fallback) {
         if (token !== playToken) return;
+        if (fallback && /已切换曲目/.test(String(fallback.message || ""))) return;
         failPlay(
           "播不了：" +
             ((fallback && fallback.message) ||

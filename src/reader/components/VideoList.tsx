@@ -1,13 +1,15 @@
 import { Download, Film, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import SpotlightCard from "../../components/bits/SpotlightCard";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { t } from "../i18n";
 import { displayName, formatSize } from "../lib/catalog";
 import { isTypingTarget } from "../lib/download";
-import { paperStyle } from "../paper";
+import { isAndroidWebView, mediaMimeFromPath, playElement, warmMediaCache } from "../lib/playback";
 import { useReader } from "../store";
+import { MediaRow, MediaShell } from "./MediaShell";
 
 const BLOB_THRESHOLD = 64 * 1024 * 1024;
 
@@ -24,6 +26,7 @@ export function VideoList() {
   const [selectedPath, setSelectedPath] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const [status, setStatus] = useState(() => t("点左侧一集再播"));
+  const [live, setLive] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const urlRef = useRef<string | null>(null);
   const tokenRef = useRef(0);
@@ -43,14 +46,31 @@ export function VideoList() {
   const index = shown.findIndex((item) => item.path === selectedPath);
   const selected = index >= 0 ? shown[index] : null;
 
-  async function bufferWhole(item: (typeof shown)[number], token: number): Promise<void> {
+  async function bufferFallback(item: (typeof shown)[number], token: number): Promise<void> {
+    if (item.size > BLOB_THRESHOLD) {
+      setStatus(t("播不了"));
+      return;
+    }
     setStatus(t("直连播不了，改缓冲整段…"));
     try {
-      const response = await fetch(item.path);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
+      const warmed = await warmMediaCache(item.path);
       if (token !== tokenRef.current) return;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      if (urlRef.current) {
+        URL.revokeObjectURL(urlRef.current);
+        urlRef.current = null;
+      }
+      if (isAndroidWebView()) {
+        setSource(null);
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => resolve());
+        });
+        if (token !== tokenRef.current) return;
+        setSource(item.path);
+        setStatus(t("正在接通"));
+        return;
+      }
+      const mime = mediaMimeFromPath(item.path, warmed.mime);
+      const blob = new Blob([warmed.buffer], { type: mime });
       const url = URL.createObjectURL(blob);
       urlRef.current = url;
       setSource(url);
@@ -58,24 +78,22 @@ export function VideoList() {
       window.requestAnimationFrame(() => {
         const video = videoRef.current;
         if (!video || token !== tokenRef.current) return;
-        void video.play().catch(() => setStatus(t("播不了")));
+        void playElement(video).catch(() => setStatus(t("播不了")));
       });
-    } catch {
-      if (token === tokenRef.current) setStatus(t("播不了"));
+    } catch (error) {
+      if (token !== tokenRef.current) return;
+      const detail = error instanceof Error && error.message ? error.message : "";
+      setStatus(detail ? `${t("播不了")} · ${detail}` : t("播不了"));
     }
   }
 
   async function open(item: (typeof shown)[number]): Promise<void> {
-    const token = ++tokenRef.current;
+    tokenRef.current += 1;
     setSelectedPath(item.path);
+    setLive(false);
     if (urlRef.current) {
       URL.revokeObjectURL(urlRef.current);
       urlRef.current = null;
-    }
-    if (item.size > BLOB_THRESHOLD) {
-      setSource(null);
-      await bufferWhole(item, token);
-      return;
     }
     setSource(item.path);
     setStatus(t("正在接通"));
@@ -105,99 +123,102 @@ export function VideoList() {
   }, [lightbox]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row" style={paperStyle(paper)}>
-      <aside className="flex min-h-0 w-full flex-col border-b md:w-[20rem] md:shrink-0 md:border-b-0 md:border-r">
-        <div className="space-y-2 border-b px-4 py-3">
-          <label className="flex items-center gap-2 rounded-full border border-current/15 px-3 py-2">
-            <Film className="size-4 shrink-0 opacity-70" />
-            <input
-              autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("找剧集 / 文件")}
-              value={query}
+    <MediaShell
+      hint={t("点一集再播；下载会弹出系统保存位置。")}
+      icon={<Film className="size-4 shrink-0 opacity-70" />}
+      list={
+        <ul className="space-y-1">
+          {shown.map((item, row) => (
+            <MediaRow
+              active={selectedPath === item.path}
+              index={row}
+              key={item.path}
+              meta={formatSize(item.size)}
+              onClick={() => void open(item)}
+              title={displayName(item.title, 36)}
             />
-          </label>
-          <p className="text-xs opacity-70">{t("点一集再播；下载会弹出系统保存位置。")}</p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <ul className="space-y-1">
-            {shown.map((item) => (
-              <li key={item.path}>
-                <button
-                  aria-current={selectedPath === item.path ? "true" : undefined}
-                  className={cn(
-                    "focus-ring min-touch flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px]",
-                    selectedPath === item.path ? "bg-current/10 font-medium" : "hover:bg-current/5",
-                  )}
-                  onClick={() => void open(item)}
-                  type="button"
-                >
-                  <span className="min-w-0 flex-1 truncate">{displayName(item.title, 36)}</span>
-                  <span className="shrink-0 text-[10px] opacity-60">{formatSize(item.size)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
-
-      <section className="flex min-h-0 flex-1 flex-col gap-3 p-4 md:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium">{t("影院模式")}</p>
-            <p className="truncate text-xs opacity-70">{status}</p>
+          ))}
+        </ul>
+      }
+      onQuery={setQuery}
+      paper={paper}
+      placeholder={t("找剧集 / 文件")}
+      playing={live}
+      query={query}
+      stage={
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 md:p-6">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.16em] opacity-45">{t("影院模式")}</p>
+              <p className="mt-1 truncate font-serif text-[1.05rem] font-medium tracking-tight">
+                {selected ? displayName(selected.title, 48) : t("点左侧一集再播")}
+              </p>
+              <p className="truncate text-xs opacity-60">{status}</p>
+            </div>
           </div>
-          <p className="min-w-0 truncate text-xs opacity-70">
-            {selected ? displayName(selected.title, 48) : t("点左侧一集再播")}
-          </p>
-        </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
-          {source ? (
-            <video
-              className="max-h-full max-w-full"
-              controls
-              onError={() => {
-                if (selected && !source.startsWith("blob:")) void bufferWhole(selected, tokenRef.current);
+
+          <SpotlightCard
+            className={cn(
+              "relative flex min-h-[14rem] flex-1 items-center justify-center overflow-hidden rounded-[1.5rem] border border-black/40 bg-[#0c0a08] shadow-[0_28px_70px_rgba(0,0,0,0.35)]",
+              live && "ring-1 ring-ember/35",
+            )}
+            size={320}
+            spotlightColor="rgba(251, 191, 36, 0.16)"
+          >
+            {source ? (
+              <video
+                className="max-h-full min-h-[12rem] w-full max-w-full object-contain"
+                controls
+                onError={() => {
+                  if (selected && !source.startsWith("blob:")) {
+                    void bufferFallback(selected, tokenRef.current);
+                  } else if (tokenRef.current > 0) {
+                    setStatus(t("播不了"));
+                  }
+                }}
+                onPause={() => setLive(false)}
+                onPlaying={() => {
+                  setLive(true);
+                  setStatus(t("正在播"));
+                }}
+                playsInline
+                preload="metadata"
+                ref={videoRef}
+                src={source}
+              />
+            ) : (
+              <p className="px-6 text-center text-sm text-white/55">{t("点左侧一集再播")}</p>
+            )}
+          </SpotlightCard>
+
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button disabled={index <= 0} onClick={() => step(-1)} size="sm" variant="quiet">
+              <SkipBack className="size-4" />
+              {t("上一首")}
+            </Button>
+            <Button
+              disabled={index < 0 || index >= shown.length - 1}
+              onClick={() => step(1)}
+              size="sm"
+              variant="quiet"
+            >
+              <SkipForward className="size-4" />
+              {t("下一首")}
+            </Button>
+            <Button
+              disabled={!selected || downloadBusy[selected.path] === true}
+              onClick={() => {
+                if (selected) download(selected);
               }}
-              onPlaying={() => setStatus(t("正在播"))}
-              playsInline
-              preload="metadata"
-              ref={videoRef}
-              src={source}
-            />
-          ) : (
-            <p className="px-6 text-center text-sm text-white/70">{t("点左侧一集再播")}</p>
-          )}
+              size="sm"
+              variant="quiet"
+            >
+              <Download className="size-4" />
+              {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button disabled={index <= 0} onClick={() => step(-1)} size="sm" variant="quiet">
-            <SkipBack className="size-4" />
-            {t("上一首")}
-          </Button>
-          <Button
-            disabled={index < 0 || index >= shown.length - 1}
-            onClick={() => step(1)}
-            size="sm"
-            variant="quiet"
-          >
-            <SkipForward className="size-4" />
-            {t("下一首")}
-          </Button>
-          <Button
-            disabled={!selected || downloadBusy[selected.path] === true}
-            onClick={() => {
-              if (selected) download(selected);
-            }}
-            size="sm"
-            variant="quiet"
-          >
-            <Download className="size-4" />
-            {selected && downloadBusy[selected.path] === true ? t("请再点一次") : t("下载")}
-          </Button>
-        </div>
-        <p className="text-center text-[11px] opacity-60">{t("最后一集看完了")}</p>
-      </section>
-    </div>
+      }
+    />
   );
 }
