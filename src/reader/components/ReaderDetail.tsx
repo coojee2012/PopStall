@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "../../components/ui/button";
 import { t } from "../i18n";
 import { cn } from "../../lib/utils";
-import { displayName } from "../lib/catalog";
+import { itemLabel } from "../lib/catalog";
 import type { PaperMode } from "../lib/persist";
 import { paperStyle } from "../paper";
 import { useReader } from "../store";
@@ -35,13 +35,15 @@ export function ReaderDetail() {
   }, [pageIndex, openItem?.path]);
 
   const busy = openItem ? downloadBusy[openItem.path] === true : false;
-  const chapter = openItem ? displayName(openItem.title, 40) : t("选一个章节。");
+  const chapter = openItem ? itemLabel(openItem, 40) : t("选一个章节。");
   const paged = pages.length > 1;
 
   return (
     <div className="flex h-full min-h-0 flex-col" style={paperStyle(paper)}>
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-        <p className="min-w-0 flex-1 truncate text-xs opacity-70">{chapter}</p>
+        <p className="min-w-0 flex-1 truncate text-xs opacity-70" title={openItem?.title}>
+          {chapter}
+        </p>
         {paged ? (
           <div className="flex items-center gap-1">
             <button

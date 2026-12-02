@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { t } from "./i18n";
 import type { Catalog, CatalogItem, ThemeId } from "./lib/catalog";
-import { filterAndCap, validateCatalog } from "./lib/catalog";
+import { filterAndCap, validateCatalog, withShortLabels } from "./lib/catalog";
 import { buildSaveAsUrl } from "./lib/download";
 import { breakNovelPages, decodeTextBytes, isPagedNovel, markdownToNodes } from "./lib/novel";
 import {
@@ -128,7 +128,7 @@ export const useReader = create<ReaderState>((set, get) => ({
         return;
       }
       const payload: unknown = await response.json();
-      const catalog = validateCatalog(payload);
+      const catalog = withShortLabels(validateCatalog(payload));
       const shown = filterAndCap(catalog.items, "", theme);
       set({ catalog, shown, catalogStatus: "ready", catalogError: null });
       if (shown.length === 0) {

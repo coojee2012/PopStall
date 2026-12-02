@@ -1,7 +1,7 @@
 import { Check, Search, X } from "lucide-react";
 import { useEffect } from "react";
 
-import { displayName, formatSize } from "../lib/catalog";
+import { itemLabel, formatSize } from "../lib/catalog";
 import { t } from "../i18n";
 import { cn } from "../../lib/utils";
 import { paperStyle } from "../paper";
@@ -12,6 +12,7 @@ export function TocDrawer() {
   const paper = useReader((state) => state.paper);
   const query = useReader((state) => state.query);
   const shown = useReader((state) => state.shown);
+  const catalog = useReader((state) => state.catalog);
   const openItem = useReader((state) => state.openItem);
   const catalogError = useReader((state) => state.catalogError);
   const setTocOpen = useReader((state) => state.setTocOpen);
@@ -78,8 +79,10 @@ export function TocDrawer() {
             </p>
           ) : (
             <ul className="space-y-1">
-              {shown.map((item) => {
+              {shown.map((item, index) => {
                 const active = openItem?.path === item.path;
+                const position = catalog?.items.indexOf(item) ?? -1;
+                const ordinal = position >= 0 ? position + 1 : index + 1;
                 return (
                   <li key={item.path}>
                     <button
@@ -94,7 +97,15 @@ export function TocDrawer() {
                       }}
                       type="button"
                     >
-                      <span className="min-w-0 flex-1 truncate">{displayName(item.title, 32)}</span>
+                      <span
+                        aria-hidden="true"
+                        className="w-7 shrink-0 text-right text-[10px] tabular-nums opacity-50"
+                      >
+                        {ordinal}
+                      </span>
+                      <span className="line-clamp-2 min-w-0 flex-1 break-words" title={item.title}>
+                        {itemLabel(item, 32)}
+                      </span>
                       {active ? <Check className="size-4 shrink-0" /> : null}
                       <span className="shrink-0 text-[10px] opacity-60">{formatSize(item.size)}</span>
                     </button>

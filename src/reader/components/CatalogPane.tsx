@@ -2,7 +2,7 @@ import { Check, Search } from "lucide-react";
 
 import { t } from "../i18n";
 import { cn } from "../../lib/utils";
-import { displayName, formatSize, HINTS } from "../lib/catalog";
+import { itemLabel, formatSize, HINTS } from "../lib/catalog";
 import { paperStyle } from "../paper";
 import { useReader } from "../store";
 
@@ -46,8 +46,10 @@ export function CatalogPane() {
           </p>
         ) : (
           <ul className="space-y-1">
-            {shown.map((item) => {
+            {shown.map((item, index) => {
               const active = openItem?.path === item.path;
+              const position = catalog?.items.indexOf(item) ?? -1;
+              const ordinal = position >= 0 ? position + 1 : index + 1;
               return (
                 <li key={item.path}>
                   <button
@@ -59,7 +61,15 @@ export function CatalogPane() {
                     onClick={() => void openChapter(item)}
                     type="button"
                   >
-                    <span className="min-w-0 flex-1 truncate">{displayName(item.title, 30)}</span>
+                    <span
+                      aria-hidden="true"
+                      className="w-7 shrink-0 text-right text-[10px] tabular-nums opacity-50"
+                    >
+                      {ordinal}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate" title={item.title}>
+                      {itemLabel(item, 30)}
+                    </span>
                     {active ? <Check className="size-4 shrink-0" /> : null}
                     <span className="shrink-0 text-[10px] opacity-60">{formatSize(item.size)}</span>
                   </button>

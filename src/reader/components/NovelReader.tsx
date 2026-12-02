@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { t } from "../i18n";
-import { displayName } from "../lib/catalog";
 import { cn } from "../../lib/utils";
 import { articleStyle } from "../paper";
 import { useReader } from "../store";
@@ -41,7 +40,7 @@ export function NovelArticle() {
       )}
       style={articleStyle(paper, fontSize)}
     >
-      <h1 className="sr-only">{openItem ? displayName(openItem.title, 40) : t("小说")}</h1>
+      <h1 className="sr-only">{openItem?.title || t("小说")}</h1>
       {body}
     </article>
   );
