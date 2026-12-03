@@ -111,6 +111,40 @@ export type HelperStatus = {
   degraded?: boolean | null;
 };
 
+export type ScreenshotEntry = {
+  name: string;
+  path: string;
+  time?: string | null;
+  order: number;
+  ocrText?: string;
+  ocrError?: string;
+};
+
+export type OcrItem = {
+  path: string;
+  text: string;
+  error?: string | null;
+};
+
+export type OcrBatch = {
+  items: OcrItem[];
+  engine: string;
+};
+
+export type ScreenshotPlan = {
+  input: string;
+  count: number;
+  byTime: boolean;
+  note: string;
+  entries: ScreenshotEntry[];
+};
+
+export type BuildResult = {
+  output: string;
+  count: number;
+  pages: number;
+};
+
 export type TalkLine = {
   id: string;
   senderId: string;

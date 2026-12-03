@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResult
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -42,6 +45,11 @@ class CloseStageArgs {
     var label: String = ""
 }
 
+@InvokeArg
+class RecognizeImageArgs {
+    lateinit var path: String
+}
+
 @TauriPlugin
 class SafPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
@@ -69,8 +77,36 @@ class SafPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(payload)
     }
 
+    /** Platform-native OCR for WeChat screenshots, called from Rust tools::ocr. */
+    @Command
+    fun recognizeImage(invoke: Invoke) {
+        val args = invoke.parseArgs(RecognizeImageArgs::class.java)
+        val file = File(args.path)
+        if (!file.exists()) {
+            invoke.reject("图片不存在：${args.path}")
+            return
+        }
+        try {
+            val image = InputImage.fromFilePath(activity, Uri.fromFile(file))
+            textRecognizer.process(image)
+                .addOnSuccessListener { result ->
+                    val payload = JSObject()
+                    payload.put("text", result.text)
+                    invoke.resolve(payload)
+                }
+                .addOnFailureListener { error ->
+                    invoke.reject(error.message ?: "ML Kit OCR failed")
+                }
+        } catch (error: Exception) {
+            invoke.reject(error.message ?: "ML Kit OCR failed")
+        }
+    }
+
     companion object {
         private val pendingUserDismiss = AtomicReference<String?>(null)
+        private val textRecognizer by lazy {
+            TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+        }
 
         /**
          * StageActivity finished via system back / gesture (not plugin closeStage).

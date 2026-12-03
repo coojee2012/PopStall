@@ -8,6 +8,7 @@ mod security;
 mod server;
 mod state;
 mod storage;
+mod tools;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -73,7 +74,10 @@ pub fn run() {
             commands::use_helper,
             commands::open_discovered,
             commands::place_stage_bounds,
-            commands::close_stage
+            commands::close_stage,
+            tools::wechat::tool_wechat_plan,
+            tools::wechat::tool_wechat_recognize,
+            tools::wechat::tool_wechat_build
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

@@ -40,3 +40,5 @@ src-tauri/gen/android/app/build/
 src-tauri/gen/android/captures/
 *.jks
 *.keystore
+temp/
+.workbuddy/

@@ -537,4 +537,90 @@ export const EN: Record<string, string> = {
   "日间": "Day",
   "浅绿": "Green",
   "夜间": "Night",
+
+  // Tools
+  "工具": "Tools",
+  "顺手的小工具": "Handy tools",
+  "工具目录里的脚本会逐步搬到这里。想加哪个，告诉我就行。":
+    "Scripts in the tools folder will move here one by one. Tell me which one you want next.",
+  "这里放着本地就能用的小工具。文件只在你的设备上处理，不会上传。":
+    "Small tools that run locally. Files stay on your device and are never uploaded.",
+  "返回工具列表": "Back to tools",
+  "微信截图整理": "WeChat screenshot organizer",
+  "按聊天时间给截图排序，再生成每页多张的 Word 文档。":
+    "Sort screenshots by chat time, then build a Word document with several per page.",
+  "支持图片文件夹、.doc / .docx、单张图片；可手动调序。":
+    "Works with image folders, .doc / .docx, or a single image; manual reordering supported.",
+  "OCR · Word": "OCR · Word",
+  "从文件夹或 Word 文档里取出截图，识别聊天时间排序，再排成每页多张的 Word。":
+    "Pull screenshots from a folder or Word file, sort by chat time, then lay them out several per page.",
+  "这是浏览器预览。选文件、排序和生成 Word 请在闪摊应用里操作。":
+    "Browser preview only. Pick files, sort, and create Word documents in the PopStall app.",
+  "第一步 · 选来源": "Step 1 · Choose a source",
+  "选择图片文件夹": "Choose an image folder",
+  "选择 .doc / .docx / 图片": "Choose .doc / .docx / image",
+  "选择截图或 Word 文档": "Choose screenshots or a Word file",
+  "截图或 Word": "Screenshots or Word",
+  "手机上请用「选择图片文件夹」": "On mobile, use “Choose an image folder”",
+  "已选": "Selected",
+  "也可以先用原来的脚本导出 001.jpg、002.jpg，再改名插队调顺序。":
+    "You can also export 001.jpg, 002.jpg with the old script, then rename to insert a screenshot.",
+  "第二步 · 排序与版式": "Step 2 · Order and layout",
+  "排序方式": "Sort by",
+  "按聊天时间": "Chat time",
+  "按文件名": "File name",
+  "macOS 用系统 OCR 读截图里的时间；其他系统自动按文件名排。":
+    "macOS uses system OCR to read timestamps; other systems fall back to file names.",
+  "按 001 < 001a < 002 的自然顺序，适合已经手工调过序的目录。":
+    "Natural order (001 < 001a < 002), good for folders you already reordered by hand.",
+  "每页张数": "Images per page",
+  "{n} 张图": "{n} images",
+  "预览排序": "Preview order",
+  "正在识别": "Reading…",
+  "生成 Word": "Create Word",
+  "正在生成": "Creating…",
+  "先选择图片文件夹或截图文件。": "Choose an image folder or a screenshot first.",
+  "Word 文档": "Word document",
+  "Word 文档已生成": "Word document created",
+  "共 {n} 张": "{n} images",
+  "已按时间排序": "sorted by time",
+  "预览只显示顺序，不会改文件": "Preview only; files are untouched",
+  "未识别": "not detected",
+  "已生成 {n} 张 · 共 {p} 页": "Created {n} images · {p} pages",
+  "打开 Word 文档": "Open Word document",
+  "已按文件名自然序排列（001 < 001a < 002）。": "Sorted by natural file-name order (001 < 001a < 002).",
+  "没有识别到截图时间，已按文件名自然序排列。": "No timestamps detected; sorted by file name.",
+  "当前系统没有内置截图 OCR，已按文件名自然序排列；需要按聊天时间排序请在 macOS 中使用。":
+    "This system has no built-in screenshot OCR, so images were sorted by file name. Use macOS to sort by chat time.",
+  "没有识别到聊天时间，已保持原顺序。": "No chat timestamps detected; original order kept.",
+  "OCR 已识别截图时间，按时间升序排列；未识别的放在最后。同一页有多个时间时取最早的一条。":
+    "OCR detected timestamps and sorted them oldest first; undetected images go last. When a page shows several times, the earliest one is used.",
+  "使用各平台原生 OCR 识别截图时间（macOS Vision / Windows OCR / Android ML Kit），无需下载模型。":
+    "Uses each platform's native OCR for timestamps (Apple Vision / Windows OCR / ML Kit); no model download needed.",
+  "正在识别聊天时间…": "Reading chat timestamps…",
+  "正在整理结果…": "Collecting results…",
+  "{engine} 已识别 {n}/{total} 张的时间，按时间升序；未识别的放在最后。同一张有多个时间时取最早的一条。":
+    "{engine} detected timestamps on {n}/{total} images; sorted oldest first, undetected last. When one image shows several times, the earliest is used.",
+  "{engine} 没有识别到聊天时间，已按文件名自然序排列。":
+    "{engine} found no chat timestamps; sorted by file name.",
+  "正在加载 OCR 模型…": "Loading OCR model…",
+  "正在加载 OCR 引擎 {done}/{total}": "Loading OCR engine {done}/{total}",
+  "正在准备图片…": "Preparing images…",
+  "正在识别 {done}/{total} · {name}": "Reading {done}/{total} · {name}",
+  "OCR 已识别 {n}/{total} 张的时间，按时间升序；未识别的放在最后。同一张有多个时间时取最早的一条。":
+    "OCR detected timestamps on {n}/{total} images; sorted oldest first, undetected last. When one image shows several times, the earliest is used.",
+  "已按文件名自然序排列。选择「按聊天时间」后，应用内 OCR 会重新排序；未识别的放在最后。":
+    "Sorted by natural file name. Choose “Chat time” to let the built-in OCR re-sort; undetected images go last.",
+  "没有识别到聊天时间，已按文件名自然序排列。": "No chat timestamps detected; sorted by file name.",
+  "排序预览": "Order preview",
+  "返回设置": "Back to settings",
+  "拖动图片调整顺序，或点箭头微调": "Drag images to reorder, or use the arrows to fine-tune",
+  "拖动排序": "Drag to reorder",
+  "上移": "Move up",
+  "下移": "Move down",
+  "图片无法显示": "Image unavailable",
+  "读取失败": "read failed",
+  "{n} 张读取失败：{detail}": "{n} images failed to load: {detail}",
+  "OCR 读到了 {n}/{total} 张的文字，但没匹配到聊天时间；点开卡片可看识别原文。":
+    "OCR read text from {n}/{total} images but found no chat timestamp; hover a card to see the raw text.",
 };

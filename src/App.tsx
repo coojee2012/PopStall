@@ -9,12 +9,14 @@ import {
   Star,
   Store,
   Ticket,
+  Wrench,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useKept } from "./lib/memory";
 import { usePlatform } from "./lib/platform";
 import { PlazaView } from "./components/directory/PlazaView";
+import { ToolsDesk } from "./components/tools/ToolsDesk";
 import { CodeDialog } from "./components/studio/CodeDialog";
 import { HelperDesk } from "./components/studio/HelperDesk";
 import { HostPanel } from "./components/studio/HostPanel";
@@ -36,7 +38,7 @@ import { restoreHelperFromPref } from "./lib/helperPref";
 import { startAndroidStageBridge, useSession } from "./stores/session";
 import { cn } from "./lib/utils";
 
-type Desk = "market" | "kept" | "trail" | "talk" | "help" | "stall";
+type Desk = "market" | "kept" | "trail" | "talk" | "help" | "tools" | "stall";
 type NavDesk = Exclude<Desk, "stall">;
 
 export default function App() {
@@ -76,7 +78,8 @@ export default function App() {
         !codeOpen &&
         desk !== "stall" &&
         desk !== "talk" &&
-        desk !== "help"
+        desk !== "help" &&
+        desk !== "tools"
       ) {
         event.preventDefault();
         searchRef.current?.focus();
@@ -123,11 +126,17 @@ export default function App() {
         label={t("互助")}
         onClick={() => setDesk("help")}
       />
+      <NavButton
+        active={desk === "tools"}
+        icon={<Wrench className="size-4" strokeWidth={1.5} />}
+        label={t("工具")}
+        onClick={() => setDesk("tools")}
+      />
     </>
   );
 
   const bottomNavigation = (
-    <div className="grid grid-cols-5 gap-0.5 px-2 pt-1.5 pb-1">
+    <div className="grid grid-cols-6 gap-0.5 px-1.5 pt-1.5 pb-1">
       <MobileNavButton
         active={desk === "market"}
         icon={<Store className="size-5" strokeWidth={1.5} />}
@@ -160,6 +169,12 @@ export default function App() {
         icon={<Share2 className="size-5" strokeWidth={1.5} />}
         label={t("互助")}
         onClick={() => setDesk("help")}
+      />
+      <MobileNavButton
+        active={desk === "tools"}
+        icon={<Wrench className="size-5" strokeWidth={1.5} />}
+        label={t("工具")}
+        onClick={() => setDesk("tools")}
       />
     </div>
   );
@@ -239,7 +254,7 @@ export default function App() {
         </label>
       ) : (
         <p className="mx-auto min-w-0 truncate text-center text-[15px] font-medium text-muted">
-          {desk === "stall" ? t("摆摊") : desk === "talk" ? t("夜谈") : t("互助")}
+          {desk === "stall" ? t("摆摊") : desk === "talk" ? t("夜谈") : desk === "tools" ? t("工具") : t("互助")}
         </p>
       )}
 
@@ -320,6 +335,8 @@ export default function App() {
       <TalkRoom />
     ) : desk === "help" ? (
       <HelperDesk />
+    ) : desk === "tools" ? (
+      <ToolsDesk />
     ) : (
       <PlazaView desk={desk} query={query} onOpenStall={() => setDesk("stall")} />
     );

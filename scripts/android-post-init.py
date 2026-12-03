@@ -39,6 +39,10 @@ HARDWARE_ACCELERATED_VALUE: Final[str] = "true"
 STAGE_ACTIVITY_NAME: Final[str] = "app.popstall.android.StageActivity"
 GRADLE_PROPERTIES = GENERATED_ANDROID / "gradle.properties"
 APP_BUILD_GRADLE = GENERATED_ANDROID / "app" / "build.gradle.kts"
+MLKIT_DEPENDENCY: Final[str] = (
+    '    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")'
+)
+MLKIT_MARKER: Final[str] = "com.google.mlkit:text-recognition-chinese"
 RELEASE_SIGNING_START: Final[str] = "    // android-post-init: release signing start"
 RELEASE_SIGNING_END: Final[str] = "    // android-post-init: release signing end"
 RELEASE_SIGNING_BLOCK: Final[str] = f"""    // android-post-init: release signing start
@@ -236,6 +240,25 @@ def patch_release_signing() -> int | None:
     return None
 
 
+def patch_mlkit_dependency() -> int | None:
+    """Add the offline Chinese text-recognition model to the generated app."""
+    if not APP_BUILD_GRADLE.exists():
+        return fail(f"missing generated Gradle build file: {APP_BUILD_GRADLE}")
+
+    source = APP_BUILD_GRADLE.read_text()
+    if MLKIT_MARKER in source:
+        print(f"android-post-init: already patched {APP_BUILD_GRADLE} (ML Kit)")
+        return None
+
+    anchor = "dependencies {"
+    if anchor not in source:
+        return fail(f"missing dependencies block in {APP_BUILD_GRADLE}")
+    patched = source.replace(anchor, f"{anchor}\n{MLKIT_DEPENDENCY}", 1)
+    if write_bytes_if_changed(APP_BUILD_GRADLE, patched.encode()):
+        print(f"android-post-init: patched {APP_BUILD_GRADLE} (ML Kit)")
+    return None
+
+
 def main() -> int:
     manifest = GENERATED_MAIN / "AndroidManifest.xml"
     if not manifest.exists():
@@ -245,6 +268,7 @@ def main() -> int:
         patch_kotlin_sources(),
         patch_gradle_properties(),
         patch_release_signing(),
+        patch_mlkit_dependency(),
     ):
         if step is not None:
             return step

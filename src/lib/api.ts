@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n";
-import type { AppPlatform, HelperOffer, HelperStatus, HostInfo, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
+import type { AppPlatform, BuildResult, HelperOffer, HelperStatus, HostInfo, OcrBatch, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, ScreenshotPlan, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
 
 let cachedPlatform: AppPlatform | null = null;
 
@@ -51,6 +51,47 @@ export async function pickFolder(): Promise<PickedFolder | null> {
   const parts = selected.split(/[/\\]/).filter(Boolean);
   const label = parts.length > 0 ? parts[parts.length - 1] : selected;
   return { path: selected, label, snapshot: false };
+}
+
+/** Desktop only: pick a single screenshot, Word document, or legacy .doc. */
+export async function pickImageFile(): Promise<string | null> {
+  assertHostApp();
+  const platform = await getAppPlatform();
+  if (platform === "android") {
+    throw new Error(t("手机上请用「选择图片文件夹」"));
+  }
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title: t("选择截图或 Word 文档"),
+    filters: [
+      {
+        name: t("截图或 Word"),
+        extensions: ["jpg", "jpeg", "png", "webp", "bmp", "doc", "docx"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export function toolWechatPlan(input: string): Promise<ScreenshotPlan> {
+  assertHostApp();
+  return invoke("tool_wechat_plan", { input });
+}
+
+export function toolWechatRecognize(input: string): Promise<OcrBatch> {
+  assertHostApp();
+  return invoke("tool_wechat_recognize", { input });
+}
+
+export function toolWechatBuild(
+  input: string,
+  output: string,
+  perPage: number,
+  order?: string[],
+): Promise<BuildResult> {
+  assertHostApp();
+  return invoke("tool_wechat_build", { input, output, perPage, order: order ?? null });
 }
 
 export function scanFolder(root: string, label?: string): Promise<ScanReport> {
