@@ -26,6 +26,17 @@ pub fn run() {
         )
         .try_init();
 
+    #[cfg(target_os = "android")]
+    {
+        // jubarte-render searches desktop font folders by default; Android
+        // keeps its faces in /system/fonts. Its persistent font index needs a
+        // writable path, so keep the index in memory instead.
+        unsafe {
+            std::env::set_var("JUBARTE_FONT_DIR", "/system/fonts");
+        }
+        jubarte_render::convert::disable_font_index_writes();
+    }
+
     let exit_handled = Arc::new(AtomicBool::new(false));
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -77,7 +88,9 @@ pub fn run() {
             commands::close_stage,
             tools::wechat::tool_wechat_plan,
             tools::wechat::tool_wechat_recognize,
-            tools::wechat::tool_wechat_build
+            tools::wechat::tool_wechat_build,
+            tools::convert::tool_convert_pdf_to_word,
+            tools::convert::tool_convert_word_to_pdf
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

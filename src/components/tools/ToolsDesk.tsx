@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronRight, Images, Wrench } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileText, Images, Wrench } from "lucide-react";
 import { useState } from "react";
 import { t } from "../../i18n";
 import { cn } from "../../lib/utils";
+import { DocConvert } from "./DocConvert";
 import { WechatScreenshots } from "./WechatScreenshots";
 
 export function ToolsDesk() {
@@ -14,6 +15,14 @@ export function ToolsDesk() {
       detail: t("支持图片文件夹、.doc / .docx、单张图片；可手动调序。"),
       icon: Images,
       badge: t("OCR · Word"),
+    },
+    {
+      id: "doc-convert",
+      title: t("文档转换"),
+      summary: t("PDF 转 Word，Word 转 PDF，本地完成不上传。"),
+      detail: t("支持单个文件或整个文件夹；扫描版 PDF 需要先 OCR。"),
+      icon: FileText,
+      badge: t("PDF · Word"),
     },
   ];
   const selected = tools.find((tool) => tool.id === active);
@@ -31,7 +40,7 @@ export function ToolsDesk() {
               <ArrowLeft className="size-3.5" strokeWidth={1.75} />
               {t("返回工具列表")}
             </button>
-            <WechatScreenshots />
+            {selected.id === "wechat-screenshots" ? <WechatScreenshots /> : <DocConvert />}
           </>
         ) : (
           <>

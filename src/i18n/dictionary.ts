@@ -623,4 +623,65 @@ export const EN: Record<string, string> = {
   "{n} 张读取失败：{detail}": "{n} images failed to load: {detail}",
   "OCR 读到了 {n}/{total} 张的文字，但没匹配到聊天时间；点开卡片可看识别原文。":
     "OCR read text from {n}/{total} images but found no chat timestamp; hover a card to see the raw text.",
+  "文档转换": "Document converter",
+  "PDF 转 Word，Word 转 PDF，本地完成不上传。":
+    "Convert PDF to Word and Word to PDF locally; nothing is uploaded.",
+  "支持单个文件或整个文件夹；扫描版 PDF 需要先 OCR。":
+    "Works on a single file or a whole folder; scanned PDFs need OCR first.",
+  "PDF · Word": "PDF · Word",
+  "PDF 与 Word 互转，全部在本机完成，文件不会上传。":
+    "Convert between PDF and Word entirely on this device; files are never uploaded.",
+  "这是浏览器预览。选择文件和转换请在闪摊应用里操作。":
+    "This is a browser preview. Pick files and convert in the PopStall app.",
+  "第一步 · 选方向": "Step 1 · Choose a direction",
+  "PDF 转 Word": "PDF to Word",
+  "Word 转 PDF": "Word to PDF",
+  "从 PDF 提取文字，按页生成可编辑的 .docx；扫描版 PDF 需要先 OCR。":
+    "Extract text from the PDF and build an editable .docx page by page; scanned PDFs need OCR first.",
+  "把 .docx 排版渲染成 PDF；旧版 .doc 请先另存为 .docx。":
+    "Lay out a .docx and render it to PDF; save legacy .doc files as .docx first.",
+  "第二步 · 选来源": "Step 2 · Choose a source",
+  "选择 PDF 文件": "Choose a PDF file",
+  "选择 Word 文档": "Choose a Word document",
+  "整个文件夹": "Whole folder",
+  "手机上请选择文件夹，里面符合条件的文件会一起转换。":
+    "On mobile, choose a folder; every matching file inside is converted together.",
+  "可以选单个文件，也可以选一个文件夹批量转换。":
+    "Pick a single file, or a folder to convert in batch.",
+  "第三步 · 开始转换": "Step 3 · Convert",
+  "结果会写到新的 converted 子文件夹或应用数据目录，完成后可在下方打开。":
+    "Results are written to a new converted subfolder or the app data folder; open them below when done.",
+  "会先让你选择保存位置，再开始转换。": "You will choose where to save before conversion starts.",
+  "正在转换…": "Converting…",
+  "开始转换": "Start conversion",
+  "转换结果": "Results",
+  "已生成 {n} 个文件": "Created {n} files",
+  "共 {n} 页": "{n} pages",
+  "转换完成": "Conversion complete",
+  "先选择文件或文件夹。": "Choose a file or folder first.",
+  "打开": "Open",
+  "选择包含文档的文件夹": "Choose a folder containing documents",
+  "手机上请用「选择文件夹」": "On mobile, use “Choose folder”",
+  "PDF 文件": "PDF file",
+  "暂不支持旧版 .doc，请先用 Word 另存为 .docx":
+    "Legacy .doc is not supported yet; save it as .docx in Word first.",
+  "这个文件夹里没有 PDF 文件": "This folder has no PDF files.",
+  "这个文件夹里没有 .docx 文件；旧版 .doc 请先另存为 .docx":
+    "This folder has no .docx files; save legacy .doc files as .docx first.",
+  "批量转换会写入新的子文件夹，不能指定单个输出文件":
+    "Batch conversion writes to a new subfolder, so a single output file cannot be chosen.",
+  "这个 PDF 没有可读取的页面": "This PDF has no readable pages.",
+  "这个 PDF 没有可提取的文字。若是扫描版或图片版，请先做 OCR。":
+    "This PDF has no extractable text. If it is a scan or image-only, run OCR first.",
+  "请选择 .pdf 文件或包含 .pdf 的文件夹": "Choose a .pdf file or a folder containing .pdf files.",
+  "请选择 .docx 文件或包含 .docx 的文件夹": "Choose a .docx file or a folder containing .docx files.",
+  "无法读取 PDF：{err}": "Could not read the PDF: {err}",
+  "无法转换 Word：{err}": "Could not convert the Word file: {err}",
+  "无法读取文件夹：{err}": "Could not read the folder: {err}",
+  "无法创建输出目录：{err}": "Could not create the output folder: {err}",
+  "无法保存文件：{err}": "Could not save the file: {err}",
+  "无法写入输出文件：{err}": "Could not write the output file: {err}",
+  "无法压缩文档内容：{err}": "Could not compress the document: {err}",
+  "无法读取 {path}：{err}": "Could not read {path}: {err}",
+  "输入不存在：{path}": "Input not found: {path}",
 };

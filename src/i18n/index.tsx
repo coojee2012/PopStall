@@ -96,6 +96,15 @@ const BACKEND_PATTERNS: BackendPattern[] = [
   { pattern: /^127\.0\.0\.1:(?<port>\d+) 没有在监听。先在本机把应用跑起来。$/, template: "127.0.0.1:{port} 没有在监听。先在本机把应用跑起来。" },
   { pattern: /^打开加密流失败: (?<err>.+)$/, template: "打开加密流失败: {err}" },
   { pattern: /^结束密码确认失败: (?<err>.+)$/, template: "结束密码确认失败: {err}" },
+  { pattern: /^无法读取 PDF：(?<err>.+)$/, template: "无法读取 PDF：{err}" },
+  { pattern: /^无法转换 Word：(?<err>.+)$/, template: "无法转换 Word：{err}" },
+  { pattern: /^无法读取文件夹：(?<err>.+)$/, template: "无法读取文件夹：{err}" },
+  { pattern: /^无法创建输出目录：(?<err>.+)$/, template: "无法创建输出目录：{err}" },
+  { pattern: /^无法保存文件：(?<err>.+)$/, template: "无法保存文件：{err}" },
+  { pattern: /^无法写入输出文件：(?<err>.+)$/, template: "无法写入输出文件：{err}" },
+  { pattern: /^无法压缩文档内容：(?<err>.+)$/, template: "无法压缩文档内容：{err}" },
+  { pattern: /^无法读取 (?<path>.+)：(?<err>.+)$/, template: "无法读取 {path}：{err}" },
+  { pattern: /^输入不存在：(?<path>.+)$/, template: "输入不存在：{path}" },
 ];
 
 export function localizeBackendText(message: string): string {

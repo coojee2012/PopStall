@@ -56,6 +56,10 @@ url = "2"
 x25519-dalek = { version = "2", features = ["static_secrets"] }
 zeroize = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
+# Document conversion (see tools/convert.rs): MIT PDF text extraction and
+# Apache-2.0 in-process DOCX -> PDF rendering. No external office binary.
+jubarte-render = "0.21"
+pdf-extract = "0.12"
 
 # Native OCR: each target compiles only its own implementation (see tools/ocr.rs).
 [target.'cfg(target_os = "macos")'.dependencies]

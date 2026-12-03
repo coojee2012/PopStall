@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n";
-import type { AppPlatform, BuildResult, HelperOffer, HelperStatus, HostInfo, OcrBatch, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, ScreenshotPlan, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
+import type { AppPlatform, BuildResult, ConvertDirection, ConvertResult, HelperOffer, HelperStatus, HostInfo, OcrBatch, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, ScreenshotPlan, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
 
 let cachedPlatform: AppPlatform | null = null;
 
@@ -33,7 +33,7 @@ function assertHostApp(): void {
   }
 }
 
-export async function pickFolder(): Promise<PickedFolder | null> {
+export async function pickFolder(title?: string): Promise<PickedFolder | null> {
   assertHostApp();
   const platform = await getAppPlatform();
   if (platform === "android") {
@@ -43,7 +43,7 @@ export async function pickFolder(): Promise<PickedFolder | null> {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: t("选择要开张的文件夹"),
+    title: title ?? t("选择要开张的文件夹"),
   });
   if (typeof selected !== "string") {
     return null;
@@ -92,6 +92,37 @@ export function toolWechatBuild(
 ): Promise<BuildResult> {
   assertHostApp();
   return invoke("tool_wechat_build", { input, output, perPage, order: order ?? null });
+}
+
+export async function pickDocFile(direction: ConvertDirection): Promise<string | null> {
+  assertHostApp();
+  const platform = await getAppPlatform();
+  if (platform === "android") {
+    throw new Error(t("手机上请用「选择文件夹」"));
+  }
+  const pdf = direction === "pdf-to-word";
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title: pdf ? t("选择 PDF 文件") : t("选择 Word 文档"),
+    filters: [
+      {
+        name: pdf ? t("PDF 文件") : t("Word 文档"),
+        extensions: pdf ? ["pdf"] : ["docx", "doc"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export function toolConvertPdfToWord(input: string, output?: string): Promise<ConvertResult> {
+  assertHostApp();
+  return invoke("tool_convert_pdf_to_word", { input, output: output ?? null });
+}
+
+export function toolConvertWordToPdf(input: string, output?: string): Promise<ConvertResult> {
+  assertHostApp();
+  return invoke("tool_convert_word_to_pdf", { input, output: output ?? null });
 }
 
 export function scanFolder(root: string, label?: string): Promise<ScanReport> {

@@ -145,6 +145,19 @@ export type BuildResult = {
   pages: number;
 };
 
+export type ConvertOutput = {
+  name: string;
+  output: string;
+};
+
+export type ConvertResult = {
+  outputs: ConvertOutput[];
+  count: number;
+  pages: number;
+};
+
+export type ConvertDirection = "pdf-to-word" | "word-to-pdf";
+
 export type TalkLine = {
   id: string;
   senderId: string;
