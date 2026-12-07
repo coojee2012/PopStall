@@ -2891,10 +2891,7 @@ mod tests {
             port_note: String::new(),
         };
         let json = serde_json::to_value(status).expect("status serializes");
-        assert_eq!(
-            json["publicDialAddrs"],
-            serde_json::json!(["1.2.3.4:4000"])
-        );
+        assert_eq!(json["publicDialAddrs"], serde_json::json!(["1.2.3.4:4000"]));
         assert!(json.get("public_dial_addrs").is_none());
     }
 

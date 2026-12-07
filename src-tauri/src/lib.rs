@@ -10,8 +10,8 @@ mod state;
 mod storage;
 mod tools;
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{Manager, RunEvent};
 
@@ -90,7 +90,29 @@ pub fn run() {
             tools::wechat::tool_wechat_recognize,
             tools::wechat::tool_wechat_build,
             tools::convert::tool_convert_pdf_to_word,
-            tools::convert::tool_convert_word_to_pdf
+            tools::convert::tool_convert_word_to_pdf,
+            tools::audit::tool_audit_scan,
+            tools::audit::tool_audit_clean,
+            tools::audit::tool_audit_verify,
+            tools::dedupe::tool_dedupe_scan,
+            tools::dedupe::tool_dedupe_remove,
+            tools::preflight::tool_preflight_scan,
+            tools::preflight::tool_preflight_clean,
+            tools::similar::tool_similar_scan,
+            tools::similar::tool_similar_remove,
+            tools::metadata::tool_metadata_clean,
+            tools::qr::tool_share_qr_svg,
+            tools::share_card::tool_share_card_save,
+            tools::index_page::tool_index_generate,
+            tools::image_shrink::tool_image_shrink,
+            tools::pdf::tool_pdf_merge,
+            tools::pdf::tool_pdf_split,
+            tools::pdf::tool_pdf_images,
+            tools::doc_text::tool_doc_text_extract,
+            tools::doc_meta::tool_doc_metadata_clean,
+            tools::rename::tool_rename_plan,
+            tools::rename::tool_rename_apply,
+            tools::rename::tool_rename_undo
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

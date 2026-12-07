@@ -272,13 +272,7 @@ where
     if head == *MAGIC_REQUEST || head == *MAGIC_REQUEST_PASS {
         let mut recv = (&head[..]).chain(recv);
         return handle_stream(
-            target,
-            bandwidth,
-            traffic,
-            integrity,
-            peer,
-            &mut send,
-            &mut recv,
+            target, bandwidth, traffic, integrity, peer, &mut send, &mut recv,
         )
         .await;
     }

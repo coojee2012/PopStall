@@ -105,6 +105,17 @@ const BACKEND_PATTERNS: BackendPattern[] = [
   { pattern: /^无法压缩文档内容：(?<err>.+)$/, template: "无法压缩文档内容：{err}" },
   { pattern: /^无法读取 (?<path>.+)：(?<err>.+)$/, template: "无法读取 {path}：{err}" },
   { pattern: /^输入不存在：(?<path>.+)$/, template: "输入不存在：{path}" },
+  { pattern: /^清单校验失败：(?<err>.+)$/, template: "清单校验失败：{err}" },
+  { pattern: /^清单里的路径不安全：(?<path>.+)$/, template: "清单里的路径不安全：{path}" },
+  { pattern: /^无法读取图片元数据：(?<err>.+)$/, template: "无法读取图片元数据：{err}" },
+  { pattern: /^无法创建回收目录：(?<err>.+)$/, template: "无法创建回收目录：{err}" },
+  { pattern: /^路径不安全：(?<path>.+)$/, template: "路径不安全：{path}" },
+  { pattern: /^路径越界：(?<path>.+)$/, template: "路径越界：{path}" },
+  { pattern: /^不是文件：(?<path>.+)$/, template: "不是文件：{path}" },
+  { pattern: /^无法创建保存目录：(?<err>.+)$/, template: "无法创建保存目录：{err}" },
+  { pattern: /^无法写入分享卡片：(?<err>.+)$/, template: "无法写入分享卡片：{err}" },
+  { pattern: /^无法写入索引页：(?<err>.+)$/, template: "无法写入索引页：{err}" },
+  { pattern: /^文件超过 (?<n>\d+) MiB$/, template: "文件超过 {n} MiB" },
 ];
 
 export function localizeBackendText(message: string): string {

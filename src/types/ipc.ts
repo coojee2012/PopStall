@@ -158,6 +158,259 @@ export type ConvertResult = {
 
 export type ConvertDirection = "pdf-to-word" | "word-to-pdf";
 
+export type AuditIssueKind = "gps" | "exif" | "xmpIptc" | "largeFile" | "sensitiveName" | "readError";
+export type AuditSeverity = "warning" | "info";
+export type AuditIssue = { kind: AuditIssueKind; severity: AuditSeverity; path: string; detail: string };
+export type AuditFileReport = { relativePath: string; bytes: number; issues: AuditIssue[] };
+export type AuditScan = {
+  root: string;
+  label: string;
+  fileCount: number;
+  totalBytes: number;
+  warningCount: number;
+  errorCount: number;
+  files: AuditFileReport[];
+  truncated: boolean;
+};
+export type AuditCleanResult = {
+  output: string;
+  manifest: string;
+  fileCount: number;
+  sanitizedCount: number;
+  totalBytes: number;
+  digest: string;
+};
+export type AuditVerifyIssue = {
+  path: string;
+  status: "missing" | "changed" | "extra";
+  expected: string | null;
+  actual: string | null;
+};
+export type AuditVerifyResult = {
+  manifest: string;
+  root: string;
+  expectedCount: number;
+  verifiedCount: number;
+  missingCount: number;
+  changedCount: number;
+  extraCount: number;
+  digest: string;
+  issues: AuditVerifyIssue[];
+};
+
+export type PreflightIssueKind =
+  | "junk"
+  | "emptyDir"
+  | "unsafeName"
+  | "largeFile"
+  | "sensitiveName"
+  | "exif"
+  | "gps"
+  | "xmpIptc"
+  | "readError";
+export type PreflightIssue = {
+  kind: PreflightIssueKind;
+  severity: "warning" | "info";
+  path: string;
+  detail: string;
+  fixable: boolean;
+  suggested: string | null;
+};
+export type PreflightScan = {
+  root: string;
+  label: string;
+  fileCount: number;
+  directoryCount: number;
+  totalBytes: number;
+  issueCount: number;
+  fixableCount: number;
+  junkCount: number;
+  junkBytes: number;
+  emptyDirCount: number;
+  unsafeNameCount: number;
+  largeFileCount: number;
+  sensitiveCount: number;
+  metadataCount: number;
+  issues: PreflightIssue[];
+  truncated: boolean;
+};
+export type PreflightCleanResult = {
+  movedJunk: number;
+  removedEmptyDirs: number;
+  renamed: number;
+  trash: string;
+  errors: string[];
+};
+
+export type SimilarFile = {
+  path: string;
+  bytes: number;
+  width: number;
+  height: number;
+};
+export type SimilarGroup = {
+  key: string;
+  wastedBytes: number;
+  files: SimilarFile[];
+};
+export type SimilarScan = {
+  root: string;
+  label: string;
+  scanned: number;
+  skipped: number;
+  groupCount: number;
+  similarCount: number;
+  wastedBytes: number;
+  groups: SimilarGroup[];
+  truncated: boolean;
+};
+export type SimilarRemoveResult = {
+  moved: number;
+  trash: string;
+  files: string[];
+  errors: string[];
+};
+
+export type MetadataCleanResult = {
+  output: string;
+  scanned: number;
+  cleaned: number;
+  copied: number;
+  failed: number;
+  beforeBytes: number;
+  afterBytes: number;
+  truncated: boolean;
+  errors: string[];
+};
+
+export type DedupeGroup = {
+  digest: string;
+  size: number;
+  wastedBytes: number;
+  files: string[];
+};
+export type DedupeScan = {
+  root: string;
+  label: string;
+  fileCount: number;
+  groupCount: number;
+  duplicateCount: number;
+  wastedBytes: number;
+  groups: DedupeGroup[];
+  truncated: boolean;
+};
+export type DedupeRemoveResult = {
+  moved: number;
+  trash: string;
+  files: string[];
+  errors: string[];
+};
+
+export type FolderIndexResult = {
+  output: string;
+  count: number;
+  truncated: boolean;
+};
+
+export type ImageShrinkResult = {
+  output: string;
+  scanned: number;
+  shrunk: number;
+  copied: number;
+  failed: number;
+  beforeBytes: number;
+  afterBytes: number;
+  truncated: boolean;
+  errors: string[];
+};
+
+export type PdfMergeResult = {
+  output: string;
+  pages: number;
+  inputs: number;
+};
+
+export type PdfSplitOutput = {
+  name: string;
+  output: string;
+  pages: number;
+};
+
+export type PdfSplitResult = {
+  output: string;
+  outputs: PdfSplitOutput[];
+  pages: number;
+};
+
+export type PdfImagesResult = {
+  output: string;
+  pages: number;
+  skipped: number;
+  errors: string[];
+};
+
+export type DocTextOutput = {
+  name: string;
+  output: string;
+  chars: number;
+  pages: number;
+};
+
+export type DocTextResult = {
+  output: string;
+  outputs: DocTextOutput[];
+  count: number;
+  pages: number;
+  chars: number;
+  skipped: number;
+  truncated: boolean;
+  errors: string[];
+};
+
+export type DocMetaResult = {
+  output: string;
+  scanned: number;
+  cleaned: number;
+  copied: number;
+  failed: number;
+  errors: string[];
+};
+
+export type RenameOptions = {
+  prefix: string;
+  suffix: string;
+  find: string;
+  replace: string;
+  sequence: boolean;
+  start: number;
+  padding: number;
+};
+
+export type RenamePlanItem = {
+  from: string;
+  to: string;
+  oldName: string;
+  newName: string;
+  conflict: boolean;
+};
+
+export type RenamePlan = {
+  root: string;
+  items: RenamePlanItem[];
+  conflicts: number;
+  changed: number;
+};
+
+export type RenameApplyResult = {
+  undo: string;
+  renamed: number;
+  items: RenamePlanItem[];
+};
+
+export type RenameUndoResult = {
+  restored: number;
+};
+
 export type TalkLine = {
   id: string;
   senderId: string;

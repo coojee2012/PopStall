@@ -1,7 +1,45 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n";
-import type { AppPlatform, BuildResult, ConvertDirection, ConvertResult, HelperOffer, HelperStatus, HostInfo, OcrBatch, PickedFolder, PlazaSnapshot, RouteStatus, ScanReport, ScreenshotPlan, StageInfo, TalkSnapshot, TrafficSnapshot } from "../types/ipc";
+import type {
+  AppPlatform,
+  AuditCleanResult,
+  AuditScan,
+  AuditVerifyResult,
+  BuildResult,
+  ConvertDirection,
+  ConvertResult,
+  DedupeRemoveResult,
+  DedupeScan,
+  DocMetaResult,
+  DocTextResult,
+  FolderIndexResult,
+  HelperOffer,
+  HelperStatus,
+  HostInfo,
+  ImageShrinkResult,
+  MetadataCleanResult,
+  OcrBatch,
+  PdfImagesResult,
+  PdfMergeResult,
+  PdfSplitResult,
+  PickedFolder,
+  PlazaSnapshot,
+  PreflightCleanResult,
+  PreflightScan,
+  RenameApplyResult,
+  RenameOptions,
+  RenamePlan,
+  RenameUndoResult,
+  RouteStatus,
+  ScanReport,
+  ScreenshotPlan,
+  SimilarRemoveResult,
+  SimilarScan,
+  StageInfo,
+  TalkSnapshot,
+  TrafficSnapshot,
+} from "../types/ipc";
 
 let cachedPlatform: AppPlatform | null = null;
 
@@ -123,6 +161,136 @@ export function toolConvertPdfToWord(input: string, output?: string): Promise<Co
 export function toolConvertWordToPdf(input: string, output?: string): Promise<ConvertResult> {
   assertHostApp();
   return invoke("tool_convert_word_to_pdf", { input, output: output ?? null });
+}
+
+export function toolAuditScan(input: string): Promise<AuditScan> {
+  assertHostApp();
+  return invoke("tool_audit_scan", { input });
+}
+
+export function toolAuditClean(input: string): Promise<AuditCleanResult> {
+  assertHostApp();
+  return invoke("tool_audit_clean", { input });
+}
+
+export function toolAuditVerify(folder: string, manifest: string): Promise<AuditVerifyResult> {
+  assertHostApp();
+  return invoke("tool_audit_verify", { folder, manifest });
+}
+
+export function toolDedupeScan(input: string): Promise<DedupeScan> {
+  assertHostApp();
+  return invoke("tool_dedupe_scan", { input });
+}
+
+export function toolDedupeRemove(input: string, paths: string[]): Promise<DedupeRemoveResult> {
+  assertHostApp();
+  return invoke("tool_dedupe_remove", { input, paths });
+}
+
+export function toolPreflightScan(input: string): Promise<PreflightScan> {
+  assertHostApp();
+  return invoke("tool_preflight_scan", { input });
+}
+
+export function toolPreflightClean(input: string): Promise<PreflightCleanResult> {
+  assertHostApp();
+  return invoke("tool_preflight_clean", { input });
+}
+
+export function toolSimilarScan(input: string, threshold: number): Promise<SimilarScan> {
+  assertHostApp();
+  return invoke("tool_similar_scan", { input, threshold });
+}
+
+export function toolSimilarRemove(input: string, paths: string[]): Promise<SimilarRemoveResult> {
+  assertHostApp();
+  return invoke("tool_similar_remove", { input, paths });
+}
+
+export function toolMetadataClean(input: string): Promise<MetadataCleanResult> {
+  assertHostApp();
+  return invoke("tool_metadata_clean", { input });
+}
+
+export function toolShareQrSvg(text: string): Promise<string> {
+  assertHostApp();
+  return invoke("tool_share_qr_svg", { text });
+}
+
+export function toolShareCardSave(path: string, bytes: number[]): Promise<string> {
+  assertHostApp();
+  return invoke("tool_share_card_save", { path, bytes });
+}
+
+export function toolIndexGenerate(input: string): Promise<FolderIndexResult> {
+  assertHostApp();
+  return invoke("tool_index_generate", { input });
+}
+
+export function toolImageShrink(
+  input: string,
+  maxEdge: number,
+  quality: number,
+): Promise<ImageShrinkResult> {
+  assertHostApp();
+  return invoke("tool_image_shrink", { input, maxEdge, quality });
+}
+
+/** Desktop only: pick a single file with the given extensions. */
+export async function pickFile(title: string, extensions: string[]): Promise<string | null> {
+  assertHostApp();
+  const platform = await getAppPlatform();
+  if (platform === "android") {
+    throw new Error(t("手机上请选择文件夹"));
+  }
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title,
+    filters: [{ name: title, extensions }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export function toolPdfMerge(inputs: string[], output?: string): Promise<PdfMergeResult> {
+  assertHostApp();
+  return invoke("tool_pdf_merge", { inputs, output: output ?? null });
+}
+
+export function toolPdfSplit(input: string, ranges: string): Promise<PdfSplitResult> {
+  assertHostApp();
+  return invoke("tool_pdf_split", { input, ranges });
+}
+
+export function toolPdfImages(inputs: string[]): Promise<PdfImagesResult> {
+  assertHostApp();
+  return invoke("tool_pdf_images", { inputs });
+}
+
+export function toolDocTextExtract(input: string, format: "txt" | "md"): Promise<DocTextResult> {
+  assertHostApp();
+  return invoke("tool_doc_text_extract", { input, format });
+}
+
+export function toolDocMetadataClean(input: string): Promise<DocMetaResult> {
+  assertHostApp();
+  return invoke("tool_doc_metadata_clean", { input });
+}
+
+export function toolRenamePlan(input: string, options: RenameOptions): Promise<RenamePlan> {
+  assertHostApp();
+  return invoke("tool_rename_plan", { input, options });
+}
+
+export function toolRenameApply(input: string, options: RenameOptions): Promise<RenameApplyResult> {
+  assertHostApp();
+  return invoke("tool_rename_apply", { input, options });
+}
+
+export function toolRenameUndo(undo: string): Promise<RenameUndoResult> {
+  assertHostApp();
+  return invoke("tool_rename_undo", { undo });
 }
 
 export function scanFolder(root: string, label?: string): Promise<ScanReport> {

@@ -61,10 +61,10 @@ pub fn recognize_image(app: &AppHandle, path: &Path) -> Result<String, String> {
 
 #[cfg(target_os = "macos")]
 fn recognize_macos(path: &Path) -> Result<String, String> {
+    use objc2::AllocAnyThread;
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
-    use objc2::AllocAnyThread;
-    use objc2_foundation::{NSDictionary, NSArray, NSString, NSURL};
+    use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
     use objc2_vision::{
         VNImageOption, VNImageRequestHandler, VNRecognizeTextRequest, VNRequest,
         VNRequestTextRecognitionLevel,
@@ -86,11 +86,7 @@ fn recognize_macos(path: &Path) -> Result<String, String> {
     // `objc2` keyed bindings expose `init*` methods with `this: Allocated<Self>`
     // as associated functions, not as methods on `Allocated<T>`.
     let handler = unsafe {
-        VNImageRequestHandler::initWithURL_options(
-            VNImageRequestHandler::alloc(),
-            &url,
-            &options,
-        )
+        VNImageRequestHandler::initWithURL_options(VNImageRequestHandler::alloc(), &url, &options)
     };
     let request_ref: &VNRequest = request.as_ref();
     let requests: Retained<NSArray<VNRequest>> = NSArray::from_slice(&[request_ref]);
@@ -166,7 +162,10 @@ fn recognize_windows(path: &Path) -> Result<String, String> {
         .RecognizeAsync(&bitmap)
         .and_then(|op| op.get())
         .map_err(|err| err.to_string())?;
-    Ok(result.Text().map(|text| text.to_string()).unwrap_or_default())
+    Ok(result
+        .Text()
+        .map(|text| text.to_string())
+        .unwrap_or_default())
 }
 
 // ── Android: ML Kit through the existing Tauri Android plugin ─────────────

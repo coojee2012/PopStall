@@ -60,6 +60,11 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Apache-2.0 in-process DOCX -> PDF rendering. No external office binary.
 jubarte-render = "0.21"
 pdf-extract = "0.12"
+kamadak-exif = "0.6"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+lopdf = { version = "0.48.0", features = ["embed_image"] }
+zip = "9.9.0"
+quick-xml = "0.42.0"
 
 # Native OCR: each target compiles only its own implementation (see tools/ocr.rs).
 [target.'cfg(target_os = "macos")'.dependencies]

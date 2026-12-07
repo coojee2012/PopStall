@@ -1,5 +1,20 @@
+mod fsutil;
+mod office;
 mod zipio;
 
+pub mod audit;
 pub mod convert;
+pub mod dedupe;
+pub mod doc_meta;
+pub mod doc_text;
+pub mod image_shrink;
+pub mod index_page;
+pub mod metadata;
 pub mod ocr;
+pub mod pdf;
+pub mod preflight;
+pub mod qr;
+pub mod rename;
+pub mod share_card;
+pub mod similar;
 pub mod wechat;

@@ -72,9 +72,22 @@ pub struct BuildResult {
 }
 
 fn natural_key(path: &Path) -> (u64, String, String, String) {
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
-    let suffix = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
-    match stem.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>() {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let suffix = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    match stem
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse::<u64>()
+    {
         Ok(number) => {
             let rest = stem[number.to_string().len()..].to_string();
             (number, rest, stem, suffix)
@@ -93,7 +106,10 @@ fn image_suffix(path: &Path) -> Option<String> {
 }
 
 fn fresh_work_dir() -> Result<PathBuf, String> {
-    let nano = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let nano = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
     let dir = std::env::temp_dir().join(format!("popstall-wechat-{}-{}", std::process::id(), nano));
     fs::create_dir_all(&dir).map_err(|err| format!("无法创建临时目录：{err}"))?;
     Ok(dir)
@@ -114,7 +130,11 @@ fn collect_images(input: &Path, work: &Path) -> Result<Vec<PathBuf>, String> {
         return Err(format!("输入不存在：{}", input.display()));
     }
 
-    let suffix = input.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+    let suffix = input
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
     let extracted = work.join("images");
     match suffix.as_str() {
         "doc" => scan_legacy_doc(input, &extracted),
@@ -135,7 +155,10 @@ fn scan_legacy_doc(input: &Path, out_dir: &Path) -> Result<Vec<PathBuf>, String>
     let mut starts = Vec::new();
     let mut cursor = 0usize;
     while cursor + 3 <= data.len() {
-        if let Some(found) = data[cursor..].windows(3).position(|w| w == [0xff, 0xd8, 0xff]) {
+        if let Some(found) = data[cursor..]
+            .windows(3)
+            .position(|w| w == [0xff, 0xd8, 0xff])
+        {
             let at = cursor + found;
             starts.push(at);
             cursor = at + 3;
@@ -145,7 +168,10 @@ fn scan_legacy_doc(input: &Path, out_dir: &Path) -> Result<Vec<PathBuf>, String>
     }
     let mut paths = Vec::new();
     for (index, start) in starts.iter().enumerate() {
-        if let Some(found) = data[*start + 3..].windows(2).position(|w| w == [0xff, 0xd9]) {
+        if let Some(found) = data[*start + 3..]
+            .windows(2)
+            .position(|w| w == [0xff, 0xd9])
+        {
             let end = *start + 3 + found + 2;
             let path = out_dir.join(format!("img_{:03}.jpg", index + 1));
             fs::write(&path, &data[*start..end]).map_err(|err| format!("无法保存图片：{err}"))?;
@@ -214,8 +240,10 @@ fn extract_docx_images(input: &Path, out_dir: &Path) -> Result<Vec<PathBuf>, Str
                             Ok(raw.len())
                         };
                         if result.is_ok() && !bytes.is_empty() {
-                            let path = out_dir.join(format!("img_{:03}.{}", paths.len() + 1, suffix));
-                            fs::write(&path, &bytes).map_err(|err| format!("无法保存图片：{err}"))?;
+                            let path =
+                                out_dir.join(format!("img_{:03}.{}", paths.len() + 1, suffix));
+                            fs::write(&path, &bytes)
+                                .map_err(|err| format!("无法保存图片：{err}"))?;
                             paths.push(path);
                         }
                     }
@@ -254,10 +282,13 @@ fn peek_work(input: &str) -> Option<PathBuf> {
 
 fn reorder_by_names(paths: Vec<PathBuf>, names: &[String]) -> Vec<PathBuf> {
     let positions: HashMap<&str, usize> =
-        names.iter().enumerate().fold(HashMap::new(), |mut map, (index, name)| {
-            map.entry(name.as_str()).or_insert(index);
-            map
-        });
+        names
+            .iter()
+            .enumerate()
+            .fold(HashMap::new(), |mut map, (index, name)| {
+                map.entry(name.as_str()).or_insert(index);
+                map
+            });
     let mut indexed: Vec<(usize, usize, PathBuf)> = paths
         .into_iter()
         .enumerate()
@@ -344,7 +375,11 @@ pub async fn tool_wechat_recognize(app: AppHandle, input: String) -> Result<OcrB
         let total = paths.len();
         let mut items = Vec::with_capacity(total);
         for (index, path) in paths.iter().enumerate() {
-            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            let name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string();
             let _ = app.emit(
                 "wechat-ocr-progress",
                 OcrProgressEvent {
@@ -407,11 +442,23 @@ pub async fn tool_wechat_build(
             } else {
                 paths.sort_by_key(|path| natural_key(path));
             }
-            let per_page = if !(1..=12).contains(&per_page) { 4 } else { per_page as usize };
-            let stem = if source.is_dir() {
-                source.file_name().and_then(|s| s.to_str()).unwrap_or("截图").to_string()
+            let per_page = if !(1..=12).contains(&per_page) {
+                4
             } else {
-                source.file_stem().and_then(|s| s.to_str()).unwrap_or("截图").to_string()
+                per_page as usize
+            };
+            let stem = if source.is_dir() {
+                source
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("截图")
+                    .to_string()
+            } else {
+                source
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("截图")
+                    .to_string()
             };
             let target = if output.trim().is_empty() {
                 data_dir.join(format!("{stem}-整理.docx"))
@@ -458,7 +505,9 @@ fn build_docx(paths: &[PathBuf], output: &Path, per_page: usize) -> Result<usize
     let mut media: Vec<(String, Vec<u8>)> = Vec::new();
     let mut media_by_hash: HashMap<u64, usize> = HashMap::new();
     let mut drawing_id = 0usize;
-    let mut relationships = String::from("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    let mut relationships = String::from(
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
+    );
 
     let pages = (paths.len() + per_page - 1) / per_page;
     for page in 0..pages {
@@ -469,7 +518,9 @@ fn build_docx(paths: &[PathBuf], output: &Path, per_page: usize) -> Result<usize
         }
         document.push_str("</w:tblGrid>");
         for row in 0..rows {
-            document.push_str(&format!("<w:tr><w:trPr><w:trHeight w:val=\"{cell_h}\" w:hRule=\"exact\"/></w:trPr>"));
+            document.push_str(&format!(
+                "<w:tr><w:trPr><w:trHeight w:val=\"{cell_h}\" w:hRule=\"exact\"/></w:trPr>"
+            ));
             for col in 0..cols {
                 let index = row * cols + col;
                 document.push_str(&format!(
@@ -584,7 +635,10 @@ mod tests {
         ];
         paths.sort_by_key(|path| natural_key(path));
         assert_eq!(
-            paths.iter().map(|p| p.file_name().unwrap().to_str().unwrap()).collect::<Vec<_>>(),
+            paths
+                .iter()
+                .map(|p| p.file_name().unwrap().to_str().unwrap())
+                .collect::<Vec<_>>(),
             vec!["001.jpg", "001a.jpg", "001b.jpg", "010.jpg"]
         );
     }
