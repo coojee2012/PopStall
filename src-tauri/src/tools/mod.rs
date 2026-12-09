@@ -4,6 +4,7 @@ mod zipio;
 
 pub mod audit;
 pub mod convert;
+pub mod csv_tool;
 pub mod dedupe;
 pub mod doc_meta;
 pub mod doc_text;

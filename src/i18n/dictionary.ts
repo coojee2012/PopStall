@@ -1027,6 +1027,62 @@ export const EN: Record<string, string> = {
   "图片转 PDF 结果": "Images to PDF result",
   "跳过 {n} 张无法读取的图片。": "Skipped {n} unreadable images.",
   "打开 PDF": "Open PDF",
+  "合并 PDF、按页重排、按页拆成多个文件，或把图片做成 PDF。":
+    "Merge PDFs, reorder pages, split by page ranges, or turn images into a PDF.",
+  "全部在本机处理；整理页面可重排、删除和旋转；拆分支持 1-3,5,8-10。":
+    "Everything runs locally; organize can reorder, delete, and rotate pages; split supports 1-3,5,8-10.",
+  "合并 · 整理 · 拆分": "Merge · Organize · Split",
+  "整理页面": "Organize pages",
+  "页面顺序（留空保留全部）": "Page order (leave empty to keep all)",
+  "旋转": "Rotate",
+  "不旋转": "No rotation",
+  "顺时针 90°": "90° clockwise",
+  "旋转 180°": "Rotate 180°",
+  "顺时针 270°": "270° clockwise",
+  "按填写顺序重排；没写的页面会被删除；可同时旋转保留的页面。":
+    "Reorder pages as written; omitted pages are removed; kept pages can also be rotated.",
+  "已整理为 {p}/{s} 页": "Organized to {p}/{s} pages",
+  "整理结果": "Organize result",
+  "保留 {p}/{s} 页": "Kept {p}/{s} pages",
+  "打开整理后的 PDF": "Open organized PDF",
+
+  "表格工具箱": "CSV toolbox",
+  "把 CSV 转成 UTF-8、合并同类表格、按行拆分或去掉重复行。全部在本机处理。":
+    "Convert CSVs to UTF-8, merge matching tables, split by rows, or remove duplicate rows. Everything runs locally.",
+  "输出统一为 UTF-8 CSV；默认写到源文件夹旁的「整理」文件夹。":
+    "Output is always UTF-8 CSV; files go to the 整理 folder next to the source by default.",
+  "这是浏览器预览。选择文件和处理表格请在闪摊应用里操作。":
+    "This is a browser preview. Choose files and process tables in the PopStall app.",
+  "CSV 编码转换、合并、按行拆分和去重。":
+    "Convert CSV encoding, merge, split by rows, and dedupe.",
+  "全部在本机处理；输出统一为 UTF-8，原文件不动。":
+    "Everything runs locally; output is UTF-8 and originals are untouched.",
+  "CSV · UTF-8": "CSV · UTF-8",
+  "编码转换": "Convert encoding",
+  "合并表格": "Merge tables",
+  "按行拆分": "Split by rows",
+  "去重": "Dedupe",
+  "选择包含 CSV 的文件夹": "Choose a folder containing CSVs",
+  "选择 CSV 文件": "Choose a CSV file",
+  "先选择 CSV 文件或文件夹。": "Choose a CSV file or folder first.",
+  "处理了 {n} 个文件，{failed} 个失败":
+    "Processed {n} files, {failed} failed",
+  "处理了 {n} 个文件": "Processed {n} files",
+  "源编码": "Source encoding",
+  "自动识别": "Detect automatically",
+  "每个文件的行数": "Rows per file",
+  "选择一个文件夹；表头相同的 CSV 会按文件名顺序合并。":
+    "Choose a folder; CSVs with the same header are merged in filename order.",
+  "选择一个 CSV 或文件夹；每个输出文件都会保留表头。":
+    "Choose a CSV or folder; every output file keeps the header.",
+  "选择一个 CSV 或文件夹；完全相同的行只保留第一次出现。":
+    "Choose a CSV or folder; identical rows keep only their first occurrence.",
+  "选择一个 CSV 或文件夹；输出会转成 UTF-8。":
+    "Choose a CSV or folder; output is converted to UTF-8.",
+  "表格处理结果": "CSV result",
+  "共 {n} 行": "{n} rows total",
+  "生成 {n} 个文件": "Created {n} files",
+  "{n} 行": "{n} rows",
 
   "文档提取文字": "Document text extraction",
   "把 PDF 或 Word 里的文字提取成 TXT 或 Markdown。":

@@ -32,7 +32,7 @@ export function AppShell({
             {sidebar}
           </aside>
         ) : null}
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
       </div>
       {mobileNav ? (
         <nav className="shrink-0 border-t border-line bg-card/95 sm:hidden" aria-label="主导航">

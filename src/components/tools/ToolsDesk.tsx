@@ -13,6 +13,7 @@ import {
   PencilLine,
   Share2,
   ShieldCheck,
+  Table2,
   Type,
   Wrench,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { useState, type ComponentType } from "react";
 import { t } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { BatchRename } from "./BatchRename";
+import { CsvToolbox } from "./CsvToolbox";
 import { DocConvert } from "./DocConvert";
 import { DocMetadata } from "./DocMetadata";
 import { DocTextExtract } from "./DocTextExtract";
@@ -38,6 +40,7 @@ const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "wechat-screenshots": WechatScreenshots,
   "doc-convert": DocConvert,
   "pdf-toolbox": PdfToolbox,
+  "csv-toolbox": CsvToolbox,
   "doc-text-extract": DocTextExtract,
   "doc-metadata": DocMetadata,
   "batch-rename": BatchRename,
@@ -73,10 +76,18 @@ export function ToolsDesk() {
     {
       id: "pdf-toolbox",
       title: t("PDF 工具箱"),
-      summary: t("合并 PDF、按页拆成多个文件，或把图片做成 PDF。"),
-      detail: t("全部在本机处理；拆分支持 1-3,5,8-10 这样的范围。"),
+      summary: t("合并 PDF、按页重排、按页拆成多个文件，或把图片做成 PDF。"),
+      detail: t("全部在本机处理；整理页面可重排、删除和旋转；拆分支持 1-3,5,8-10。"),
       icon: FileStack,
-      badge: t("合并 · 拆分 · 图片"),
+      badge: t("合并 · 整理 · 拆分"),
+    },
+    {
+      id: "csv-toolbox",
+      title: t("表格工具箱"),
+      summary: t("CSV 编码转换、合并、按行拆分和去重。"),
+      detail: t("全部在本机处理；输出统一为 UTF-8，原文件不动。"),
+      icon: Table2,
+      badge: t("CSV · UTF-8"),
     },
     {
       id: "doc-text-extract",
@@ -171,8 +182,8 @@ export function ToolsDesk() {
   const ToolView = selected ? TOOL_COMPONENTS[selected.id] : null;
 
   return (
-    <section className="plaza-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-6">
+    <section className="plaza-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-6 sm:py-5">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
         {selected ? (
           <>
             <button

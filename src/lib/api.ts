@@ -9,6 +9,8 @@ import type {
   BuildResult,
   ConvertDirection,
   ConvertResult,
+  CsvOptions,
+  CsvResult,
   DedupeRemoveResult,
   DedupeScan,
   DocMetaResult,
@@ -22,6 +24,7 @@ import type {
   OcrBatch,
   PdfImagesResult,
   PdfMergeResult,
+  PdfOrganizeResult,
   PdfSplitResult,
   PickedFolder,
   PlazaSnapshot,
@@ -266,6 +269,20 @@ export function toolPdfSplit(input: string, ranges: string): Promise<PdfSplitRes
 export function toolPdfImages(inputs: string[]): Promise<PdfImagesResult> {
   assertHostApp();
   return invoke("tool_pdf_images", { inputs });
+}
+
+export function toolPdfOrganize(
+  input: string,
+  pages: string,
+  rotate: number,
+): Promise<PdfOrganizeResult> {
+  assertHostApp();
+  return invoke("tool_pdf_organize", { input, pages, rotate });
+}
+
+export function toolCsvTool(input: string, options: CsvOptions): Promise<CsvResult> {
+  assertHostApp();
+  return invoke("tool_csv_tool", { input, options });
 }
 
 export function toolDocTextExtract(input: string, format: "txt" | "md"): Promise<DocTextResult> {
