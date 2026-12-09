@@ -108,6 +108,8 @@ pub fn run() {
             tools::pdf::tool_pdf_merge,
             tools::pdf::tool_pdf_split,
             tools::pdf::tool_pdf_images,
+            tools::pdf::tool_pdf_organize,
+            tools::csv_tool::tool_csv_tool,
             tools::doc_text::tool_doc_text_extract,
             tools::doc_meta::tool_doc_metadata_clean,
             tools::rename::tool_rename_plan,

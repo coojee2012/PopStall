@@ -65,6 +65,8 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 lopdf = { version = "0.48.0", features = ["embed_image"] }
 zip = "9.9.0"
 quick-xml = "0.42.0"
+csv = "1"
+encoding_rs = "0.8"
 
 # Native OCR: each target compiles only its own implementation (see tools/ocr.rs).
 [target.'cfg(target_os = "macos")'.dependencies]

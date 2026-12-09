@@ -52,6 +52,14 @@ pub struct PdfImagesResult {
     pub errors: Vec<String>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfOrganizeResult {
+    pub output: String,
+    pub pages: u32,
+    pub source_pages: u32,
+}
+
 #[tauri::command]
 pub async fn tool_pdf_merge(
     app: AppHandle,
@@ -83,6 +91,19 @@ pub async fn tool_pdf_images(
 ) -> Result<PdfImagesResult, String> {
     let data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
     tokio::task::spawn_blocking(move || run_images(&inputs, &data_dir))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn tool_pdf_organize(
+    app: AppHandle,
+    input: String,
+    pages: String,
+    rotate: i32,
+) -> Result<PdfOrganizeResult, String> {
+    let data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
+    tokio::task::spawn_blocking(move || run_organize(&input, &pages, rotate, &data_dir))
         .await
         .map_err(|err| err.to_string())?
 }
@@ -236,6 +257,94 @@ fn run_split(input: &str, ranges: &str, data_dir: &Path) -> Result<PdfSplitResul
         output: output_dir.to_string_lossy().into_owned(),
         outputs,
         pages: selected_pages,
+    })
+}
+
+fn run_organize(
+    input: &str,
+    pages: &str,
+    rotate: i32,
+    data_dir: &Path,
+) -> Result<PdfOrganizeResult, String> {
+    let source = PathBuf::from(input);
+    if !source.is_file() || extension(&source) != "pdf" {
+        return Err("请选择一个 PDF 文件。".to_string());
+    }
+    if !matches!(rotate, 0 | 90 | 180 | 270) {
+        return Err("旋转角度只能是 0、90、180 或 270。".to_string());
+    }
+
+    let mut doc = Document::load(&source).map_err(|err| format!("无法读取 PDF：{err}"))?;
+    let page_map = doc.get_pages();
+    let total = page_map.len() as u32;
+    if total == 0 {
+        return Err("这个 PDF 没有可读取的页面。".to_string());
+    }
+    let selected = parse_page_list(pages, total)?;
+    if selected.is_empty() {
+        return Err("请填写要保留的页码。".to_string());
+    }
+
+    let pages_id = doc.new_object_id();
+    let mut kids = Vec::with_capacity(selected.len());
+    for page_number in &selected {
+        let page_id = *page_map
+            .get(page_number)
+            .ok_or_else(|| format!("页码超出范围：{page_number}"))?;
+        let page = doc
+            .get_object_mut(page_id)
+            .and_then(Object::as_dict_mut)
+            .map_err(|err| format!("无法读取 PDF 页面：{err}"))?;
+        page.set("Parent", Object::Reference(pages_id));
+        if rotate != 0 {
+            let current = page
+                .get(b"Rotate")
+                .ok()
+                .and_then(|value| value.as_i64().ok())
+                .unwrap_or(0);
+            let next = ((current as i32 + rotate).rem_euclid(360)) as i64;
+            page.set("Rotate", next);
+        }
+        kids.push(Object::Reference(page_id));
+    }
+
+    let pages_dict = dictionary! {
+        "Type" => "Pages",
+        "Count" => kids.len() as u32,
+        "Kids" => kids,
+    };
+    doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
+    let catalog_id = doc.add_object(dictionary! {
+        "Type" => "Catalog",
+        "Pages" => pages_id,
+    });
+    doc.trailer.set("Root", catalog_id);
+    doc.prune_objects();
+    doc.compress();
+
+    let stem = source
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or("document");
+    let root = source
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let stamp = timestamp();
+    let name = format!("{stamp}-PDF整理-{}", sanitize_label(stem));
+    let output_dir = create_output_dir(root, data_dir, "pdf-organize", &name)?;
+    let output = unique_target(
+        &output_dir,
+        Path::new(&sanitize_filename(&format!("{stem}-organized.pdf"))),
+    );
+    doc.save(&output)
+        .map_err(|err| format!("无法保存整理后的 PDF：{err}"))?;
+
+    Ok(PdfOrganizeResult {
+        output: output.to_string_lossy().into_owned(),
+        pages: selected.len() as u32,
+        source_pages: total,
     })
 }
 
@@ -440,6 +549,48 @@ fn parse_ranges(input: &str, total: u32) -> Result<Vec<(u32, u32)>, String> {
     Ok(ranges)
 }
 
+fn parse_page_list(input: &str, total: u32) -> Result<Vec<u32>, String> {
+    let trimmed = input
+        .trim()
+        .trim_matches(|character: char| character == ',' || character == '，');
+    if trimmed.is_empty() {
+        return Ok((1..=total).collect());
+    }
+    let mut pages = Vec::new();
+    let mut seen = BTreeSet::new();
+    for token in trimmed
+        .split(|character: char| character == ',' || character == '，' || character.is_whitespace())
+    {
+        let token = token.trim();
+        if token.is_empty() {
+            continue;
+        }
+        let (start, end) = match token.split_once('-') {
+            Some((start, end)) => (start.trim(), end.trim()),
+            None => (token, token),
+        };
+        let start = start
+            .parse::<u32>()
+            .map_err(|_| format!("页码格式不对：{token}"))?;
+        let end = end
+            .parse::<u32>()
+            .map_err(|_| format!("页码格式不对：{token}"))?;
+        if start == 0 || end == 0 || start > end {
+            return Err(format!("页码范围不对：{token}"));
+        }
+        if end > total {
+            return Err(format!("页码超出范围：{token}（共 {total} 页）"));
+        }
+        for page in start..=end {
+            if !seen.insert(page) {
+                return Err(format!("页码重复：{page}"));
+            }
+            pages.push(page);
+        }
+    }
+    Ok(pages)
+}
+
 fn timestamp() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -449,7 +600,7 @@ fn timestamp() -> u128 {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_ranges, run_images, run_merge, run_split};
+    use super::{parse_page_list, parse_ranges, run_images, run_merge, run_organize, run_split};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -476,6 +627,36 @@ mod tests {
         assert_eq!(parse_ranges("", 3).unwrap(), vec![(1, 1), (2, 2), (3, 3)]);
         assert!(parse_ranges("0-2", 5).is_err());
         assert!(parse_ranges("4-9", 5).is_err());
+    }
+
+    #[test]
+    fn parses_ordered_page_lists() {
+        assert_eq!(parse_page_list("3,1,2", 3).unwrap(), vec![3, 1, 2]);
+        assert_eq!(parse_page_list("2-4,1", 4).unwrap(), vec![2, 3, 4, 1]);
+        assert_eq!(parse_page_list("", 3).unwrap(), vec![1, 2, 3]);
+        assert!(parse_page_list("1,1", 3).is_err());
+        assert!(parse_page_list("0,1", 3).is_err());
+        assert!(parse_page_list("1,4", 3).is_err());
+    }
+
+    #[test]
+    fn organizes_pages_and_rotates() {
+        let root = temp_dir("organize");
+        let data = temp_dir("data");
+        for (name, tone) in [("a.png", 10), ("b.png", 80), ("c.png", 160)] {
+            png(&root.join(name), [tone, tone, tone, 255]);
+        }
+        let images = run_images(&[root.to_string_lossy().into_owned()], &data).unwrap();
+        let organized = run_organize(&images.output, "3,1", 90, &data).unwrap();
+        assert_eq!(organized.source_pages, 3);
+        assert_eq!(organized.pages, 2);
+
+        let doc = lopdf::Document::load(&organized.output).unwrap();
+        let pages = doc.get_pages();
+        assert_eq!(pages.len(), 2);
+        let first = pages.into_values().next().unwrap();
+        let page = doc.get_object(first).unwrap().as_dict().unwrap();
+        assert_eq!(page.get(b"Rotate").unwrap().as_i64().unwrap(), 90);
     }
 
     #[test]

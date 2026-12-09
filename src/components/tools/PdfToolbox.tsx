@@ -4,6 +4,7 @@ import {
   FileStack,
   FolderOpen,
   Images,
+  ListOrdered,
   LoaderCircle,
   Scissors,
 } from "lucide-react";
@@ -14,19 +15,26 @@ import {
   pickFolder,
   toolPdfImages,
   toolPdfMerge,
+  toolPdfOrganize,
   toolPdfSplit,
 } from "../../lib/api";
 import { messageOf } from "../../lib/format";
 import { usePlatform } from "../../lib/platform";
-import type { PdfImagesResult, PdfMergeResult, PdfSplitResult } from "../../types/ipc";
+import type {
+  PdfImagesResult,
+  PdfMergeResult,
+  PdfOrganizeResult,
+  PdfSplitResult,
+} from "../../types/ipc";
 import { Button } from "../ui/button";
 import { toast } from "../ui/toast";
 
-type Mode = "merge" | "split" | "images";
+type Mode = "merge" | "split" | "organize" | "images";
 
 const MODES: { id: Mode; label: string; icon: typeof FileStack }[] = [
   { id: "merge", label: "合并 PDF", icon: FileStack },
   { id: "split", label: "按页拆分", icon: Scissors },
+  { id: "organize", label: "整理页面", icon: ListOrdered },
   { id: "images", label: "图片转 PDF", icon: Images },
 ];
 
@@ -37,8 +45,11 @@ export function PdfToolbox() {
   const [input, setInput] = useState("");
   const [label, setLabel] = useState("");
   const [ranges, setRanges] = useState("");
+  const [organizePages, setOrganizePages] = useState("");
+  const [rotate, setRotate] = useState(0);
   const [mergeResult, setMergeResult] = useState<PdfMergeResult | null>(null);
   const [splitResult, setSplitResult] = useState<PdfSplitResult | null>(null);
+  const [organizeResult, setOrganizeResult] = useState<PdfOrganizeResult | null>(null);
   const [imagesResult, setImagesResult] = useState<PdfImagesResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,6 +57,7 @@ export function PdfToolbox() {
   const clearResult = () => {
     setMergeResult(null);
     setSplitResult(null);
+    setOrganizeResult(null);
     setImagesResult(null);
   };
 
@@ -89,7 +101,11 @@ export function PdfToolbox() {
 
   const run = async () => {
     if (!input) {
-      setError(mode === "split" ? t("先选择一个 PDF 文件。") : t("先选择一个文件夹。"));
+      setError(
+        mode === "split" || mode === "organize"
+          ? t("先选择一个 PDF 文件。")
+          : t("先选择一个文件夹。"),
+      );
       return;
     }
     setBusy(true);
@@ -103,6 +119,10 @@ export function PdfToolbox() {
         const next = await toolPdfSplit(input, ranges);
         setSplitResult(next);
         toast(t("已拆成 {n} 个文件，共 {p} 页", { n: next.outputs.length, p: next.pages }), "ok");
+      } else if (mode === "organize") {
+        const next = await toolPdfOrganize(input, organizePages, rotate);
+        setOrganizeResult(next);
+        toast(t("已整理为 {p}/{s} 页", { p: next.pages, s: next.sourcePages }), "ok");
       } else {
         const next = await toolPdfImages([input]);
         setImagesResult(next);
@@ -173,7 +193,7 @@ export function PdfToolbox() {
       <section className="rounded-[1.3rem] border border-line bg-card p-4 sm:p-5">
         <p className="text-[11px] font-medium tracking-wide text-ember">{t("选择来源")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {mode === "split" ? (
+          {mode === "split" || mode === "organize" ? (
             <Button variant="quiet" size="sm" disabled={!canRun || busy} onClick={() => void choosePdf()}>
               <FolderOpen className="size-3.5" strokeWidth={1.75} />
               {t("选择 PDF 文件")}
@@ -203,6 +223,35 @@ export function PdfToolbox() {
           </label>
         ) : null}
 
+        {mode === "organize" ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+            <label className="block text-[11px] text-muted">
+              {t("页面顺序（留空保留全部）")}
+              <input
+                value={organizePages}
+                disabled={!canRun || busy}
+                onChange={(event) => setOrganizePages(event.target.value)}
+                placeholder="3,1,2,5-7"
+                className="focus-ring mt-1.5 min-touch w-full rounded-xl border border-line bg-card px-3 py-2 text-[12px] text-ink placeholder:text-soft"
+              />
+            </label>
+            <label className="block text-[11px] text-muted">
+              {t("旋转")}
+              <select
+                value={rotate}
+                disabled={!canRun || busy}
+                onChange={(event) => setRotate(Number(event.target.value))}
+                className="focus-ring mt-1.5 min-touch w-full rounded-xl border border-line bg-card px-3 py-2 text-[12px] text-ink sm:w-36"
+              >
+                <option value={0}>{t("不旋转")}</option>
+                <option value={90}>{t("顺时针 90°")}</option>
+                <option value={180}>{t("旋转 180°")}</option>
+                <option value={270}>{t("顺时针 270°")}</option>
+              </select>
+            </label>
+          </div>
+        ) : null}
+
         {input ? (
           <p className="mt-3 break-all text-[12px] leading-5 text-muted" title={input}>
             <span className="text-ink">{label || t("已选")}</span>
@@ -215,7 +264,9 @@ export function PdfToolbox() {
               ? t("文件夹里至少要有两个 PDF；会按文件名顺序合并。")
               : mode === "split"
                 ? t("支持按 1-3,5,8-10 这样的页码范围拆分。")
-                : t("支持 jpg、png、webp；图片会按原始像素尺寸成页。")}
+                : mode === "organize"
+                  ? t("按填写顺序重排；没写的页面会被删除；可同时旋转保留的页面。")
+                  : t("支持 jpg、png、webp；图片会按原始像素尺寸成页。")}
           </p>
         )}
       </section>
@@ -265,6 +316,24 @@ export function PdfToolbox() {
             <Button variant="quiet" size="sm" onClick={() => void open(splitResult.output)}>
               <ExternalLink className="size-3.5" strokeWidth={1.75} />
               {t("打开输出目录")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {organizeResult ? (
+        <section className="rounded-[1.3rem] border border-line bg-card p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-medium tracking-wide text-ember">{t("整理结果")}</p>
+            <p className="text-[12px] text-pine">
+              {t("保留 {p}/{s} 页", { p: organizeResult.pages, s: organizeResult.sourcePages })}
+            </p>
+          </div>
+          <p className="mt-3 break-all text-[11px] leading-5 text-muted">{organizeResult.output}</p>
+          <div className="mt-3">
+            <Button variant="quiet" size="sm" onClick={() => void open(organizeResult.output)}>
+              <ExternalLink className="size-3.5" strokeWidth={1.75} />
+              {t("打开整理后的 PDF")}
             </Button>
           </div>
         </section>

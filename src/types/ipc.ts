@@ -349,6 +349,34 @@ export type PdfImagesResult = {
   errors: string[];
 };
 
+export type PdfOrganizeResult = {
+  output: string;
+  pages: number;
+  sourcePages: number;
+};
+
+export type CsvMode = "normalize" | "merge" | "split" | "dedupe";
+
+export type CsvOptions = {
+  mode: CsvMode;
+  encoding: "auto" | "utf-8" | "gbk";
+  rows: number;
+};
+
+export type CsvOutput = {
+  name: string;
+  output: string;
+  rows: number;
+};
+
+export type CsvResult = {
+  output: string;
+  outputs: CsvOutput[];
+  rows: number;
+  files: number;
+  errors: string[];
+};
+
 export type DocTextOutput = {
   name: string;
   output: string;
