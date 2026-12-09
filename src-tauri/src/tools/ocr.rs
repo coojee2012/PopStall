@@ -138,29 +138,31 @@ fn recognize_windows(path: &Path) -> Result<String, String> {
     let stream = InMemoryRandomAccessStream::new().map_err(|err| err.to_string())?;
     let writer = DataWriter::CreateDataWriter(&stream).map_err(|err| err.to_string())?;
     writer.WriteBytes(&buffer).map_err(|err| err.to_string())?;
+    // windows-rs 0.62 replaced the blocking `get()` on WinRT async operations
+    // with `join()`; `await` is the alternative but this function is synchronous.
     writer
         .StoreAsync()
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .map_err(|err| err.to_string())?;
     writer
         .FlushAsync()
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .map_err(|err| err.to_string())?;
     stream.Seek(0).map_err(|err| err.to_string())?;
 
     let png_id = BitmapDecoder::PngDecoderId().map_err(|err| err.to_string())?;
     let decoder = BitmapDecoder::CreateWithIdAsync(png_id, &stream)
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .map_err(|err| err.to_string())?;
     let bitmap = decoder
         .GetSoftwareBitmapAsync()
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .map_err(|err| err.to_string())?;
     let engine = OcrEngine::TryCreateFromUserProfileLanguages()
         .map_err(|err| format!("无法初始化 Windows OCR（可能缺少中文语言包）：{err}"))?;
     let result = engine
         .RecognizeAsync(&bitmap)
-        .and_then(|op| op.get())
+        .and_then(|op| op.join())
         .map_err(|err| err.to_string())?;
     Ok(result
         .Text()
