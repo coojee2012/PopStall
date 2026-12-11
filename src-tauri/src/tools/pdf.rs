@@ -407,7 +407,7 @@ fn run_images(inputs: &[String], data_dir: &Path) -> Result<PdfImagesResult, Str
     })
 }
 
-fn add_image_page(
+pub(crate) fn add_image_page(
     doc: &mut Document,
     file: &Path,
     pages_id: lopdf::ObjectId,

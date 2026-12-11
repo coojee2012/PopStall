@@ -395,6 +395,83 @@ export type DocTextResult = {
   errors: string[];
 };
 
+export type XlsxMode = "to_csv" | "to_xlsx" | "merge" | "split" | "dedupe";
+
+export type XlsxOptions = {
+  mode: XlsxMode;
+  sheet?: string | null;
+  encoding: "auto" | "utf-8" | "gbk";
+  rows: number;
+};
+
+export type XlsxOutput = {
+  name: string;
+  output: string;
+  rows: number;
+  sheets: number;
+};
+
+export type XlsxResult = {
+  output: string;
+  outputs: XlsxOutput[];
+  files: number;
+  rows: number;
+  errors: string[];
+};
+
+export type OcrToolProgress = {
+  done: number;
+  total: number;
+  name: string;
+};
+
+export type OcrToolResult = {
+  output: string;
+  files: number;
+  chars: number;
+  engine: string;
+  errors: string[];
+};
+
+export type ArchiveResult = {
+  output: string;
+  files: number;
+  bytes: number;
+  errors: string[];
+};
+
+export type ImageFormatOptions = {
+  mode: "format" | "date";
+  format: "jpg" | "png" | "webp";
+  quality: number;
+  useFileTime: boolean;
+};
+
+export type ImageFormatResult = {
+  output: string;
+  files: number;
+  renamed: number;
+  errors: string[];
+};
+
+export type PdfRenderResult = {
+  output: string;
+  pages: number;
+  errors: string[];
+};
+
+export type PdfCompressResult = {
+  output: string;
+  pages: number;
+  beforeBytes: number;
+  afterBytes: number;
+};
+
+export type PdfMarkResult = {
+  output: string;
+  pages: number;
+};
+
 export type DocMetaResult = {
   output: string;
   scanned: number;
@@ -437,6 +514,218 @@ export type RenameApplyResult = {
 
 export type RenameUndoResult = {
   restored: number;
+};
+
+export type TableDiffOptions = {
+  keyColumn: string;
+  sheet: string;
+};
+
+export type TableDiffResult = {
+  output: string;
+  totalLeft: number;
+  totalRight: number;
+  leftOnly: number;
+  rightOnly: number;
+  changedRows: number;
+  changedFields: number;
+  errors: string[];
+};
+
+export type DocDiffResult = {
+  output: string;
+  html: string;
+  text: string;
+  added: number;
+  removed: number;
+  shared: number;
+  truncated: boolean;
+};
+
+export type FolderDiffChange = {
+  path: string;
+  leftSize: number;
+  rightSize: number;
+  leftHash: string;
+  rightHash: string;
+};
+
+export type FolderDiffResult = {
+  output: string;
+  report: string;
+  leftTotal: number;
+  rightTotal: number;
+  leftOnly: string[];
+  rightOnly: string[];
+  changed: FolderDiffChange[];
+  same: number;
+  truncated: boolean;
+};
+
+export type SplitOptions = {
+  mode: "split" | "join";
+  partMb: number;
+  password: string;
+};
+
+export type SplitArchiveResult = {
+  output: string;
+  parts: number;
+  bytes: number;
+  errors: string[];
+};
+
+export type DateArchiveOptions = {
+  source: "exif" | "modified";
+  granularity: "month" | "day";
+};
+
+export type DateArchiveItem = {
+  from: string;
+  to: string;
+  date: string;
+  conflict: boolean;
+};
+
+export type DateArchivePlan = {
+  root: string;
+  items: DateArchiveItem[];
+  changed: number;
+  conflicts: number;
+};
+
+export type DateArchiveApplyResult = {
+  undo: string;
+  moved: number;
+  items: DateArchiveItem[];
+};
+
+export type DateArchiveUndoResult = {
+  restored: number;
+};
+
+export type QrBatchOptions = {
+  mode: "text" | "wifi" | "csv";
+  text: string;
+  ssid: string;
+  password: string;
+  auth: string;
+  nameColumn: string;
+  textColumn: string;
+  format: "png" | "svg";
+  label: string;
+};
+
+export type QrBatchResult = {
+  output: string;
+  files: number;
+  errors: string[];
+};
+
+export type TextOptions = {
+  mode: "replace" | "encoding" | "filter";
+  find: string;
+  replacement: string;
+  regex: boolean;
+  caseSensitive: boolean;
+  from: "auto" | "utf-8" | "gbk";
+  to: "utf-8" | "gbk";
+  contains: string;
+  extensions: string;
+};
+
+export type TextResult = {
+  output: string;
+  files: number;
+  written: number;
+  matches: number;
+  results: { name: string; output: string; matches: number }[];
+  errors: string[];
+};
+
+export type PptTextOptions = {
+  format: "txt" | "md";
+};
+
+export type PptTextResult = {
+  output: string;
+  files: number;
+  slides: number;
+  outputs: { name: string; output: string; slides: number }[];
+  errors: string[];
+};
+
+export type ChartOptions = {
+  chartType: "column" | "horizontal" | "line" | "pie";
+  encoding: "auto" | "utf-8" | "gbk";
+  sheet: string;
+  labelColumn: string;
+  valueColumns: string;
+  title: string;
+};
+
+export type ChartResult = {
+  output: string;
+  files: number;
+  outputs: { name: string; output: string; rows: number; series: number }[];
+  errors: string[];
+};
+
+export type BigFilesOptions = {
+  limit: number;
+};
+
+export type BigFileItem = {
+  path: string;
+  size: number;
+  modified: string;
+};
+
+export type BigFilesResult = {
+  output: string;
+  report: string;
+  listing: string;
+  scanned: number;
+  totalBytes: number;
+  items: BigFileItem[];
+  groups: { kind: string; count: number; bytes: number }[];
+};
+
+export type CalendarOptions = {
+  encoding: "auto" | "utf-8" | "gbk";
+  sheet: string;
+  titleColumn: string;
+  startColumn: string;
+  endColumn: string;
+  allDay: boolean;
+};
+
+export type CalendarResult = {
+  output: string;
+  files: number;
+  outputs: { name: string; output: string; events: number }[];
+  errors: string[];
+};
+
+export type ImageMarkOptions = {
+  mode: "watermark" | "stitch";
+  text: string;
+  fontPath: string;
+  fontSize: number;
+  opacity: number;
+  color: "white" | "black" | "ember" | "blue";
+  position: "bottom-right" | "bottom-left" | "top-right" | "top-left" | "center";
+  direction: "vertical" | "horizontal";
+  gap: number;
+  width: number;
+  background: "white" | "black";
+};
+
+export type ImageMarkResult = {
+  output: string;
+  files: number;
+  outputs: { name: string; output: string; width: number; height: number }[];
+  errors: string[];
 };
 
 export type TalkLine = {

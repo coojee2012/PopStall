@@ -114,7 +114,31 @@ pub fn run() {
             tools::doc_meta::tool_doc_metadata_clean,
             tools::rename::tool_rename_plan,
             tools::rename::tool_rename_apply,
-            tools::rename::tool_rename_undo
+            tools::rename::tool_rename_undo,
+            tools::xlsx_tool::tool_xlsx_tool,
+            tools::ocr_tool::tool_ocr_images,
+            tools::archive_tool::tool_archive_pack,
+            tools::archive_tool::tool_archive_unpack,
+            tools::archive_tool::tool_crypto_encrypt,
+            tools::archive_tool::tool_crypto_decrypt,
+            tools::image_format::tool_image_format,
+            tools::pdf_extra::tool_pdf_render,
+            tools::pdf_extra::tool_pdf_compress,
+            tools::pdf_extra::tool_pdf_mark,
+            tools::table_diff::tool_table_diff,
+            tools::doc_diff::tool_doc_diff,
+            tools::folder_diff::tool_folder_diff,
+            tools::split_archive::tool_split_archive,
+            tools::date_archive::tool_date_archive_plan,
+            tools::date_archive::tool_date_archive_apply,
+            tools::date_archive::tool_date_archive_undo,
+            tools::qr_batch::tool_qr_batch,
+            tools::text_tool::tool_text_tool,
+            tools::ppt_text::tool_ppt_text,
+            tools::chart_tool::tool_chart_build,
+            tools::big_files::tool_big_files,
+            tools::calendar_tool::tool_calendar_ics,
+            tools::image_mark::tool_image_mark
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

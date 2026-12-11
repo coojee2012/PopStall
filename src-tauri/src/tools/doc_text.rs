@@ -176,7 +176,7 @@ fn run_extract(input: &str, format: &str, data_dir: &Path) -> Result<DocTextResu
     })
 }
 
-fn extract_pdf(path: &Path) -> Result<(String, u32), String> {
+pub(crate) fn extract_pdf(path: &Path) -> Result<(String, u32), String> {
     let bytes = fs::read(path).map_err(|err| format!("无法读取 PDF：{err}"))?;
     let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)
         .map_err(|err| format!("无法提取 PDF 文字：{err}"))?;
@@ -189,7 +189,7 @@ fn extract_pdf(path: &Path) -> Result<(String, u32), String> {
     Ok((text, pages.len() as u32))
 }
 
-fn extract_docx(path: &Path) -> Result<(String, u32), String> {
+pub(crate) fn extract_docx(path: &Path) -> Result<(String, u32), String> {
     let parts = read_docx(path)?;
     let text = docx_text(&parts)?;
     Ok((text, 0))

@@ -85,14 +85,14 @@ impl Mode {
 }
 
 #[derive(Clone, Copy)]
-enum EncodingChoice {
+pub(crate) enum EncodingChoice {
     Auto,
     Utf8,
     Gbk,
 }
 
 impl EncodingChoice {
-    fn parse(value: &str) -> Result<Self, String> {
+    pub(crate) fn parse(value: &str) -> Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "auto" => Ok(Self::Auto),
             "utf-8" | "utf8" => Ok(Self::Utf8),
@@ -110,7 +110,7 @@ fn run_csv(input: &str, options: &CsvOptions, data_dir: &Path) -> Result<CsvResu
         return Err("请选择 CSV 文件或文件夹。".to_string());
     }
 
-    let (root, mut sources) = if source.is_dir() {
+    let (root, sources) = if source.is_dir() {
         let mut files = collect_files(&source)?
             .into_iter()
             .filter(|path| extension(path) == "csv")
@@ -289,7 +289,7 @@ fn merge_sources(
     Ok((headers.unwrap_or_default(), rows))
 }
 
-fn read_csv(
+pub(crate) fn read_csv(
     path: &Path,
     encoding: EncodingChoice,
 ) -> Result<(Vec<String>, Vec<Vec<String>>), String> {

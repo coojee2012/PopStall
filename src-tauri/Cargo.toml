@@ -67,6 +67,15 @@ zip = "9.9.0"
 quick-xml = "0.42.0"
 csv = "1"
 encoding_rs = "0.8"
+calamine = "0.40"
+rust_xlsxwriter = "0.105"
+argon2 = "0.6"
+getrandom = "0.3"
+pdf-render = "2.0.2"
+similar = "2"
+regex = "1"
+ab_glyph = "0.2"
+chrono = "0.4"
 
 # Native OCR: each target compiles only its own implementation (see tools/ocr.rs).
 [target.'cfg(target_os = "macos")'.dependencies]

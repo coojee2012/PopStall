@@ -3,31 +3,58 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n";
 import type {
   AppPlatform,
+  ArchiveResult,
   AuditCleanResult,
   AuditScan,
   AuditVerifyResult,
+  BigFilesOptions,
+  BigFilesResult,
   BuildResult,
+  CalendarOptions,
+  CalendarResult,
+  ChartOptions,
+  ChartResult,
   ConvertDirection,
   ConvertResult,
   CsvOptions,
   CsvResult,
+  DateArchiveApplyResult,
+  DateArchiveOptions,
+  DateArchivePlan,
+  DateArchiveUndoResult,
   DedupeRemoveResult,
+  DocDiffResult,
   DedupeScan,
   DocMetaResult,
   DocTextResult,
+  FolderDiffResult,
   FolderIndexResult,
   HelperOffer,
   HelperStatus,
   HostInfo,
+  ImageFormatOptions,
+  ImageFormatResult,
+  ImageMarkOptions,
+  ImageMarkResult,
   ImageShrinkResult,
   MetadataCleanResult,
   OcrBatch,
+  OcrToolResult,
+  PdfCompressResult,
   PdfImagesResult,
+  PdfMarkResult,
   PdfMergeResult,
   PdfOrganizeResult,
+  PdfRenderResult,
   PdfSplitResult,
   PickedFolder,
+  PptTextOptions,
+  PptTextResult,
+  QrBatchOptions,
+  QrBatchResult,
   PlazaSnapshot,
+  XlsxOptions,
+  XlsxResult,
   PreflightCleanResult,
   PreflightScan,
   RenameApplyResult,
@@ -39,8 +66,14 @@ import type {
   ScreenshotPlan,
   SimilarRemoveResult,
   SimilarScan,
+  SplitArchiveResult,
+  SplitOptions,
   StageInfo,
+  TableDiffOptions,
+  TableDiffResult,
   TalkSnapshot,
+  TextOptions,
+  TextResult,
   TrafficSnapshot,
 } from "../types/ipc";
 
@@ -308,6 +341,154 @@ export function toolRenameApply(input: string, options: RenameOptions): Promise<
 export function toolRenameUndo(undo: string): Promise<RenameUndoResult> {
   assertHostApp();
   return invoke("tool_rename_undo", { undo });
+}
+
+export function toolXlsxTool(input: string, options: XlsxOptions): Promise<XlsxResult> {
+  assertHostApp();
+  return invoke("tool_xlsx_tool", { input, options });
+}
+
+export function toolOcrImages(input: string, format: "txt" | "md"): Promise<OcrToolResult> {
+  assertHostApp();
+  return invoke("tool_ocr_images", { input, format });
+}
+
+export function toolArchivePack(input: string): Promise<ArchiveResult> {
+  assertHostApp();
+  return invoke("tool_archive_pack", { input });
+}
+
+export function toolArchiveUnpack(input: string): Promise<ArchiveResult> {
+  assertHostApp();
+  return invoke("tool_archive_unpack", { input });
+}
+
+export function toolCryptoEncrypt(
+  input: string,
+  password: string,
+): Promise<ArchiveResult> {
+  assertHostApp();
+  return invoke("tool_crypto_encrypt", { input, password });
+}
+
+export function toolCryptoDecrypt(
+  input: string,
+  password: string,
+): Promise<ArchiveResult> {
+  assertHostApp();
+  return invoke("tool_crypto_decrypt", { input, password });
+}
+
+export function toolImageFormat(
+  input: string,
+  options: ImageFormatOptions,
+): Promise<ImageFormatResult> {
+  assertHostApp();
+  return invoke("tool_image_format", { input, options });
+}
+
+export function toolPdfRender(
+  input: string,
+  scale: number,
+  format: "jpg" | "png",
+): Promise<PdfRenderResult> {
+  assertHostApp();
+  return invoke("tool_pdf_render", { input, scale, format });
+}
+
+export function toolPdfCompress(input: string, quality: number): Promise<PdfCompressResult> {
+  assertHostApp();
+  return invoke("tool_pdf_compress", { input, quality });
+}
+
+export function toolPdfMark(
+  input: string,
+  mode: "watermark" | "page",
+  text: string,
+  size: number,
+): Promise<PdfMarkResult> {
+  assertHostApp();
+  return invoke("tool_pdf_mark", { input, mode, text, size });
+}
+
+export function toolTableDiff(
+  left: string,
+  right: string,
+  options: TableDiffOptions,
+): Promise<TableDiffResult> {
+  assertHostApp();
+  return invoke("tool_table_diff", { left, right, options });
+}
+
+export function toolDocDiff(left: string, right: string): Promise<DocDiffResult> {
+  assertHostApp();
+  return invoke("tool_doc_diff", { left, right });
+}
+
+export function toolFolderDiff(left: string, right: string): Promise<FolderDiffResult> {
+  assertHostApp();
+  return invoke("tool_folder_diff", { left, right });
+}
+
+export function toolSplitArchive(input: string, options: SplitOptions): Promise<SplitArchiveResult> {
+  assertHostApp();
+  return invoke("tool_split_archive", { input, options });
+}
+
+export function toolDateArchivePlan(
+  input: string,
+  options: DateArchiveOptions,
+): Promise<DateArchivePlan> {
+  assertHostApp();
+  return invoke("tool_date_archive_plan", { input, options });
+}
+
+export function toolDateArchiveApply(
+  input: string,
+  options: DateArchiveOptions,
+): Promise<DateArchiveApplyResult> {
+  assertHostApp();
+  return invoke("tool_date_archive_apply", { input, options });
+}
+
+export function toolDateArchiveUndo(undo: string): Promise<DateArchiveUndoResult> {
+  assertHostApp();
+  return invoke("tool_date_archive_undo", { undo });
+}
+
+export function toolQrBatch(input: string, options: QrBatchOptions): Promise<QrBatchResult> {
+  assertHostApp();
+  return invoke("tool_qr_batch", { input, options });
+}
+
+export function toolTextTool(input: string, options: TextOptions): Promise<TextResult> {
+  assertHostApp();
+  return invoke("tool_text_tool", { input, options });
+}
+
+export function toolPptText(input: string, options: PptTextOptions): Promise<PptTextResult> {
+  assertHostApp();
+  return invoke("tool_ppt_text", { input, options });
+}
+
+export function toolChartBuild(input: string, options: ChartOptions): Promise<ChartResult> {
+  assertHostApp();
+  return invoke("tool_chart_build", { input, options });
+}
+
+export function toolBigFiles(input: string, options: BigFilesOptions): Promise<BigFilesResult> {
+  assertHostApp();
+  return invoke("tool_big_files", { input, options });
+}
+
+export function toolCalendarIcs(input: string, options: CalendarOptions): Promise<CalendarResult> {
+  assertHostApp();
+  return invoke("tool_calendar_ics", { input, options });
+}
+
+export function toolImageMark(input: string, options: ImageMarkOptions): Promise<ImageMarkResult> {
+  assertHostApp();
+  return invoke("tool_image_mark", { input, options });
 }
 
 export function scanFolder(root: string, label?: string): Promise<ScanReport> {
