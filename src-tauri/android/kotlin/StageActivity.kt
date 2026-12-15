@@ -275,64 +275,30 @@ class StageActivity : Activity() {
             return
         }
         if (resultCode != RESULT_OK) {
-            showToast("Save cancelled")
+            showToast("已取消保存")
             return
         }
         val target = data?.data
         if (target == null) {
-            showToast("Save failed: no destination selected")
+            showToast("保存失败：没有选择位置")
             return
         }
-        Thread { downloadToUri(request, target) }.start()
-    }
-
-    private fun downloadToUri(request: SaveRequest, target: Uri) {
-        var connection: HttpURLConnection? = null
         try {
-            val downloadUrl = "http://$LOOPBACK_HOST:$stagePort${encodeMediaPathForUrl(request.mediaPath)}"
-            connection = URL(downloadUrl).openConnection() as? HttpURLConnection
-                ?: throw IOException("Unsupported connection")
-            connection.apply {
-                instanceFollowRedirects = false
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                requestMethod = "GET"
-                useCaches = false
-            }
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                throw IOException("Download failed with HTTP $status")
-            }
-            val input = connection.inputStream
-            val output = contentResolver.openOutputStream(target)
-                ?: throw IOException("Unable to open destination")
-            input.use { source ->
-                output.use { sink ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    var written = 0L
-                    while (true) {
-                        val read = source.read(buffer)
-                        if (read < 0) {
-                            break
-                        }
-                        if (read == 0) {
-                            continue
-                        }
-                        written += read.toLong()
-                        if (written > MAX_DOWNLOAD_BYTES) {
-                            throw IOException("File exceeds 32 GB")
-                        }
-                        sink.write(buffer, 0, read)
-                    }
-                    sink.flush()
-                }
-            }
-            showToast("Saved ${request.name}")
-        } catch (error: Exception) {
-            showToast("Save failed: ${error.message ?: "unknown error"}")
-        } finally {
-            connection?.disconnect()
-        }
+            contentResolver.takePersistableUriPermission(target, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (_: Exception) {}
+        val origin = "http://$LOOPBACK_HOST:$stagePort"
+        val endpointId = intent.getStringExtra(EXTRA_ENDPOINT_ID) ?: ""
+        val stallTitle = intent.getStringExtra(EXTRA_STALL_TITLE) ?: stageLabel
+        DownloadManager.init(applicationContext, null)
+        DownloadManager.enqueue(
+            endpointId = endpointId,
+            stallTitle = stallTitle,
+            mediaPath = request.mediaPath,
+            fileName = request.name,
+            saveUri = target.toString(),
+            origin = origin,
+        )
+        showToast("已加入下载：${request.name}")
     }
 
     private fun showToast(message: String) {
@@ -349,6 +315,8 @@ class StageActivity : Activity() {
         const val EXTRA_URL = "url"
         const val EXTRA_LABEL = "label"
         const val EXTRA_PORT = "port"
+        const val EXTRA_ENDPOINT_ID = "endpointId"
+        const val EXTRA_STALL_TITLE = "stallTitle"
 
         private const val LOOPBACK_HOST = "127.0.0.1"
         private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "[::1]", "::1")
@@ -375,7 +343,7 @@ class StageActivity : Activity() {
 
         fun activeActivity(): StageActivity? = activeRef?.get()
 
-        fun launch(context: Context, url: String, label: String, port: Int) {
+        fun launch(context: Context, url: String, label: String, port: Int, endpointId: String = "", stallTitle: String = "") {
             require(port in 1..65535) { "Stage port must be between 1 and 65535" }
             require(isAllowedOrigin(Uri.parse(url), port)) {
                 "Stage URL must use http://127.0.0.1:$port (or localhost)"
@@ -384,6 +352,8 @@ class StageActivity : Activity() {
                 putExtra(EXTRA_URL, url)
                 putExtra(EXTRA_LABEL, label)
                 putExtra(EXTRA_PORT, port)
+                putExtra(EXTRA_ENDPOINT_ID, endpointId)
+                putExtra(EXTRA_STALL_TITLE, stallTitle)
                 if (context !is Activity) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { t } from "../i18n";
 import type {
@@ -75,6 +76,7 @@ import type {
   TextOptions,
   TextResult,
   TrafficSnapshot,
+  DownloadRecord,
 } from "../types/ipc";
 
 let cachedPlatform: AppPlatform | null = null;
@@ -621,4 +623,41 @@ export function closeStage(): Promise<void> {
 export function takeAndroidStageDismiss(): Promise<string | null> {
   assertHostApp();
   return invoke<string | null>("take_android_stage_dismiss");
+}
+
+export async function downloadsList(): Promise<DownloadRecord[]> {
+  if (!isTauri()) return [];
+  return await invoke<DownloadRecord[]>("downloads_list");
+}
+
+export function downloadPause(id: string): Promise<void> {
+  assertHostApp();
+  return invoke("download_pause", { id });
+}
+export function downloadResume(id: string): Promise<void> {
+  assertHostApp();
+  return invoke("download_resume", { id });
+}
+export function downloadCancel(id: string): Promise<void> {
+  assertHostApp();
+  return invoke("download_cancel", { id });
+}
+export function downloadRemove(id: string, deleteFile = false): Promise<void> {
+  assertHostApp();
+  return invoke("download_remove", { id, deleteFile });
+}
+export function downloadClearFinished(): Promise<number> {
+  assertHostApp();
+  return invoke("download_clear_finished");
+}
+export function downloadOpenFile(path: string): Promise<void> {
+  assertHostApp();
+  return invoke("download_open_file", { path });
+}
+export function downloadRevealFile(path: string): Promise<void> {
+  assertHostApp();
+  return invoke("download_reveal_file", { path });
+}
+export function onDownloadState(handler: (record: DownloadRecord & { removed?: boolean }) => void): Promise<UnlistenFn> {
+  return listen<DownloadRecord & { removed?: boolean }>("download-state", (e) => handler(e.payload));
 }

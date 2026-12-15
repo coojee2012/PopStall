@@ -1,4 +1,5 @@
 mod commands;
+mod downloads;
 mod mobile;
 mod netdebug;
 mod p2p;
@@ -86,6 +87,14 @@ pub fn run() {
             commands::open_discovered,
             commands::place_stage_bounds,
             commands::close_stage,
+            commands::downloads_list,
+            commands::download_pause,
+            commands::download_resume,
+            commands::download_cancel,
+            commands::download_remove,
+            commands::download_clear_finished,
+            commands::download_open_file,
+            commands::download_reveal_file,
             tools::wechat::tool_wechat_plan,
             tools::wechat::tool_wechat_recognize,
             tools::wechat::tool_wechat_build,

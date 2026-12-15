@@ -9,7 +9,7 @@ use tauri::{LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use crate::security::navigation_allowed;
 
 #[cfg(not(target_os = "android"))]
-use super::{save_as_request, save_from_stage};
+use super::{save_as_request, save_from_stage, SaveContext};
 
 #[cfg(not(target_os = "android"))]
 const ISOLATION_SCRIPT: &str = r#"
@@ -38,14 +38,14 @@ pub fn next_stage_label() -> String {
 
 /// Attach the stall page under the main window. Its label is `stage-*`, which
 /// matches no capability, so the page cannot call Tauri.
-pub fn attach_stage(app: &AppHandle, label: &str, target: &str, port: u16) -> anyhow::Result<()> {
+pub fn attach_stage(app: &AppHandle, label: &str, target: &str, port: u16, endpoint_id: String, stall_title: String) -> anyhow::Result<()> {
     let url: url::Url = target.parse()?;
     if !navigation_allowed(&url, port) {
         anyhow::bail!("这个地址不能在闪摊里打开");
     }
     #[cfg(target_os = "android")]
     {
-        return crate::mobile::open_stage(app, label, url.as_str(), port);
+        return crate::mobile::open_stage(app, label, url.as_str(), port, &endpoint_id, &stall_title);
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -66,9 +66,10 @@ pub fn attach_stage(app: &AppHandle, label: &str, target: &str, port: u16) -> an
                         if let Some((media_path, file_name)) = save_as_request(&next, port) {
                             let app = app_handle.clone();
                             let origin = format!("http://127.0.0.1:{port}");
+                            let ctx = SaveContext { endpoint_id: endpoint_id.clone(), stall_title: stall_title.clone() };
                             tauri::async_runtime::spawn(async move {
                                 if let Err(err) =
-                                    save_from_stage(app, origin, media_path, file_name).await
+                                    save_from_stage(app, origin, media_path, file_name, ctx).await
                                 {
                                     tracing::warn!(%err, "stall save-as failed");
                                 }

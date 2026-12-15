@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use tokio::sync::{Mutex, OnceCell};
 
+use crate::downloads::DownloadManager;
 use crate::p2p::{GuestLink, Node};
 use crate::proxy::GuestProxy;
 use crate::server::StaticHost;
@@ -9,6 +10,7 @@ use crate::server::StaticHost;
 pub struct AppState {
     data_dir: PathBuf,
     node: OnceCell<Node>,
+    pub downloads: DownloadManager,
     pub host_ops: Mutex<()>,
     pub host: Mutex<Option<HostSession>>,
     pub stage: Mutex<Option<StageSession>>,
@@ -38,6 +40,7 @@ pub struct GuestSession {
 impl AppState {
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
+            downloads: DownloadManager::new(data_dir.clone()),
             data_dir,
             node: OnceCell::new(),
             host_ops: Mutex::new(()),

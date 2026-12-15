@@ -1,5 +1,6 @@
 import { localizeBackendText, t, useI18n } from "./i18n";
 import {
+  ArrowDownToLine,
   Footprints,
   Languages,
   MessageCircle,
@@ -17,6 +18,7 @@ import { useKept } from "./lib/memory";
 import { usePlatform } from "./lib/platform";
 import { PlazaView } from "./components/directory/PlazaView";
 import { ToolsDesk } from "./components/tools/ToolsDesk";
+import { DownloadsPanel } from "./components/tools/DownloadsPanel";
 import { CodeDialog } from "./components/studio/CodeDialog";
 import { HelperDesk } from "./components/studio/HelperDesk";
 import { HostPanel } from "./components/studio/HostPanel";
@@ -36,9 +38,10 @@ import { startRoute } from "./stores/route";
 import { startTalk, useTalkStore } from "./stores/talk";
 import { restoreHelperFromPref } from "./lib/helperPref";
 import { startAndroidStageBridge, useSession } from "./stores/session";
+import { useDownloadsStore } from "./stores/downloads";
 import { cn } from "./lib/utils";
 
-type Desk = "market" | "kept" | "trail" | "talk" | "help" | "tools" | "stall";
+type Desk = "market" | "kept" | "trail" | "talk" | "help" | "tools" | "downloads" | "stall";
 type NavDesk = Exclude<Desk, "stall">;
 
 export default function App() {
@@ -60,6 +63,7 @@ export default function App() {
   useEffect(() => startRoute(), []);
   useEffect(() => startTalk(), []);
   useEffect(() => startAndroidStageBridge(), []);
+  useEffect(() => { void useDownloadsStore.getState().startListening(); }, []);
   useEffect(() => {
     void restoreHelperFromPref();
   }, []);
@@ -79,7 +83,8 @@ export default function App() {
         desk !== "stall" &&
         desk !== "talk" &&
         desk !== "help" &&
-        desk !== "tools"
+        desk !== "tools" &&
+        desk !== "downloads"
       ) {
         event.preventDefault();
         searchRef.current?.focus();
@@ -132,11 +137,18 @@ export default function App() {
         label={t("工具")}
         onClick={() => setDesk("tools")}
       />
+      <NavButton
+        active={desk === "downloads"}
+        icon={<ArrowDownToLine className="size-4" strokeWidth={1.5} />}
+        label={t("下载")}
+        count={<DownloadBadge active={desk === "downloads"} />}
+        onClick={() => setDesk("downloads")}
+      />
     </>
   );
 
   const bottomNavigation = (
-    <div className="grid grid-cols-6 gap-0.5 px-1.5 pt-1.5 pb-1">
+    <div className="grid grid-cols-7 gap-0.5 px-1.5 pt-1.5 pb-1">
       <MobileNavButton
         active={desk === "market"}
         icon={<Store className="size-5" strokeWidth={1.5} />}
@@ -175,6 +187,13 @@ export default function App() {
         icon={<Wrench className="size-5" strokeWidth={1.5} />}
         label={t("工具")}
         onClick={() => setDesk("tools")}
+      />
+      <MobileNavButton
+        active={desk === "downloads"}
+        icon={<ArrowDownToLine className="size-5" strokeWidth={1.5} />}
+        label={t("下载")}
+        count={<DownloadBadge active={desk === "downloads"} compact />}
+        onClick={() => setDesk("downloads")}
       />
     </div>
   );
@@ -254,7 +273,7 @@ export default function App() {
         </label>
       ) : (
         <p className="mx-auto min-w-0 truncate text-center text-[15px] font-medium text-muted">
-          {desk === "stall" ? t("摆摊") : desk === "talk" ? t("夜谈") : desk === "tools" ? t("工具") : t("互助")}
+          {desk === "stall" ? t("摆摊") : desk === "talk" ? t("夜谈") : desk === "tools" ? t("工具") : desk === "downloads" ? t("下载") : t("互助")}
         </p>
       )}
 
@@ -337,6 +356,8 @@ export default function App() {
       <HelperDesk />
     ) : desk === "tools" ? (
       <ToolsDesk />
+    ) : desk === "downloads" ? (
+      <DownloadsPanel />
     ) : (
       <PlazaView desk={desk} query={query} onOpenStall={() => setDesk("stall")} />
     );
@@ -474,6 +495,20 @@ function TalkBadge({ active, compact = false }: { active: boolean; compact?: boo
     return null;
   }
   return <span className={cn("size-1.5 rounded-full bg-ember", compact && "size-2 ring-2 ring-card")} />;
+}
+
+function DownloadBadge({ active, compact = false }: { active: boolean; compact?: boolean }) {
+  const count = useDownloadsStore((s) => s.items.filter((it) => it.status === "running" || it.status === "queued" || it.status === "waiting_stall").length);
+  if (count === 0) return null;
+  if (compact) {
+    return <span className="absolute -top-0.5 -right-0.5 grid min-w-[1rem] place-items-center rounded-full bg-clay px-1 text-[9px] font-medium leading-4 text-ember-dark tabular-nums">{count > 99 ? "99+" : count}</span>;
+  }
+  return (
+    <span className={cn("min-w-[1.1rem] rounded-full px-1.5 text-[10px] font-medium leading-[1.15rem] tabular-nums", active ? "bg-ember text-paper" : "bg-clay text-ember-dark")}
+      aria-label={t("{n} 个进行中").replace("{n}", String(count))}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
 }
 
 function stallName(root: string) {

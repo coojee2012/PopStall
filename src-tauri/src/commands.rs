@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -569,7 +569,7 @@ async fn open_preview_inner(
     let port = loopback_port(&url)?;
     let label = next_stage_label();
     dismiss_stage(app, state, true).await;
-    attach_stage(app, &label, &url, port)?;
+    attach_stage(app, &label, &url, port, String::new(), title.clone())?;
     let title = title.trim();
     let title = if title.is_empty() {
         "本机预览".to_string()
@@ -662,7 +662,7 @@ async fn open_connection_stage(
     // switching to a helper relay.
     let keep_helper = matches!(link.trust, PathTrust::HelperBridge { .. });
     dismiss_stage(app, state, !keep_helper).await;
-    if let Err(err) = attach_stage(app, &label, &proxy_url, proxy.port) {
+    if let Err(err) = attach_stage(app, &label, &proxy_url, proxy.port, endpoint_id.clone(), title.to_string()) {
         proxy.shutdown();
         link.connection.close(0u8.into(), b"stage failed");
         return Err(err);
@@ -676,6 +676,14 @@ async fn open_connection_stage(
             title: title.to_string(),
             password,
         }),
+    });
+    // Resume/wake any waiting downloads for this stall now that the proxy is live.
+    let origin = proxy_url.trim_end_matches('/').to_string();
+    let app2 = app.clone();
+    let endpoint_for_dl = endpoint_id.clone();
+    tauri::async_runtime::spawn(async move {
+        let mgr = app2.state::<crate::state::AppState>().downloads.clone();
+        let _ = mgr.resume_waiting_for_endpoint(app2.clone(), &endpoint_for_dl, origin).await;
     });
     Ok(StageInfo {
         label,
@@ -772,6 +780,8 @@ async fn dismiss_stage(app: &AppHandle, state: &AppState, clear_helper: bool) {
     if let Some(stage) = previous {
         close_stage_view(app, &stage.label);
         if let Some(guest) = stage.guest {
+            // Preserve in-progress downloads so they can resume when same stall opens again.
+            state.downloads.mark_waiting_for_endpoint(app, &guest.endpoint_id, None).await;
             guest.shutdown();
         }
     }
@@ -811,5 +821,196 @@ mod tests {
         assert_eq!(clean_label(Some("a\\b".into())), None);
         assert_eq!(clean_label(Some("a\n b".into())), None);
         assert_eq!(clean_label(Some("x".repeat(121))), None);
+    }
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadRecordDto {
+    pub id: String,
+    pub endpoint_id: String,
+    pub stall_title: String,
+    pub media_path: String,
+    pub file_name: String,
+    pub save_path: String,
+    pub total_bytes: Option<u64>,
+    pub downloaded_bytes: u64,
+    pub speed_bps: u64,
+    pub status: String,
+    pub supports_range: bool,
+    pub error: Option<String>,
+    pub created_at_ms: u64,
+    pub updated_at_ms: u64,
+}
+
+fn download_dto(r: crate::downloads::DownloadRecord) -> DownloadRecordDto {
+    let status = match r.status {
+        crate::downloads::DownloadStatus::Queued => "queued",
+        crate::downloads::DownloadStatus::Running => "running",
+        crate::downloads::DownloadStatus::Paused => "paused",
+        crate::downloads::DownloadStatus::WaitingStall => "waiting_stall",
+        crate::downloads::DownloadStatus::Failed => "failed",
+        crate::downloads::DownloadStatus::Completed => "completed",
+        crate::downloads::DownloadStatus::Canceled => "canceled",
+    }.to_string();
+    DownloadRecordDto {
+        id: r.id,
+        endpoint_id: r.endpoint_id,
+        stall_title: r.stall_title,
+        media_path: r.media_path,
+        file_name: r.file_name,
+        save_path: r.save_path,
+        total_bytes: r.total_bytes,
+        downloaded_bytes: r.downloaded_bytes,
+        speed_bps: r.speed_bps,
+        status,
+        supports_range: r.supports_range,
+        error: r.error,
+        created_at_ms: r.created_at_ms,
+        updated_at_ms: r.updated_at_ms,
+    }
+}
+
+#[tauri::command]
+pub async fn downloads_list(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<DownloadRecordDto>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Deserialize)]
+        struct Resp { items: Vec<DownloadRecordDto> }
+        let resp: Resp = app.state::<crate::mobile::MobileHandle>()
+            .0
+            .run_mobile_plugin("downloadsList", ())
+            .map_err(|e| e.to_string())?;
+        return Ok(resp.items);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        let items = state.downloads.list().await?;
+        Ok(items.into_iter().map(download_dto).collect())
+    }
+}
+
+#[tauri::command]
+pub async fn download_pause(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<Option<DownloadRecordDto>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Serialize)] #[serde(rename_all="camelCase")] struct A { id: String }
+        app.state::<crate::mobile::MobileHandle>().0.run_mobile_plugin::<()>("downloadPause", A { id }).map_err(|e| e.to_string())?;
+        return Ok(None);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let rec = state.downloads.pause(app, &id).await?;
+        Ok(rec.map(download_dto))
+    }
+}
+
+#[tauri::command]
+pub async fn download_cancel(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<Option<DownloadRecordDto>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Serialize)] #[serde(rename_all="camelCase")] struct A { id: String }
+        app.state::<crate::mobile::MobileHandle>().0.run_mobile_plugin::<()>("downloadCancel", A { id }).map_err(|e| e.to_string())?;
+        return Ok(None);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let rec = state.downloads.cancel(app, &id).await?;
+        Ok(rec.map(download_dto))
+    }
+}
+
+#[tauri::command]
+pub async fn download_resume(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<Option<DownloadRecordDto>, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Serialize)] #[serde(rename_all="camelCase")] struct A { id: String, origin: Option<String> }
+        // best-effort: no origin refresh from rust stage on android here
+        app.state::<crate::mobile::MobileHandle>().0.run_mobile_plugin::<()>("downloadResume", A { id, origin: None }).map_err(|e| e.to_string())?;
+        return Ok(None);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let origin = current_stage_origin_for_download(&state, &id).await;
+        let rec = state.downloads.resume(app, &id, origin).await?;
+        Ok(rec.map(download_dto))
+    }
+}
+
+async fn current_stage_origin_for_download(state: &AppState, id: &str) -> Option<String> {
+    let rec = state.downloads.get(id).await.ok().flatten()?;
+    let stage = state.stage.lock().await;
+    let guest = stage.as_ref()?.guest.as_ref()?;
+    if guest.endpoint_id != rec.endpoint_id { return None; }
+    Some(guest.proxy.url().trim_end_matches('/').to_string())
+}
+
+#[tauri::command]
+pub async fn download_remove(app: AppHandle, state: State<'_, AppState>, id: String, delete_file: Option<bool>) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Serialize)] #[serde(rename_all="camelCase")] struct A { id: String, delete_file: bool }
+        #[derive(serde::Deserialize)] struct R { ok: bool }
+        let r: R = app.state::<crate::mobile::MobileHandle>().0.run_mobile_plugin("downloadRemove", A { id, delete_file: delete_file.unwrap_or(false) }).map_err(|e| e.to_string())?;
+        return Ok(r.ok);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        state.downloads.remove(app, &id, delete_file.unwrap_or(false)).await
+    }
+}
+
+#[tauri::command]
+pub async fn download_clear_finished(app: AppHandle, state: State<'_, AppState>) -> Result<usize, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = state;
+        #[derive(serde::Deserialize)] struct R { removed: usize }
+        let r: R = app.state::<crate::mobile::MobileHandle>().0.run_mobile_plugin("downloadClearFinished", ()).map_err(|e| e.to_string())?;
+        return Ok(r.removed);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        state.downloads.clear_finished().await
+    }
+}
+
+#[tauri::command]
+pub async fn download_open_file(path: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    { let _ = path; return Err("手机端暂不支持直接打开文件".into()); }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[allow(deprecated)]
+        std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("打开文件失败: {e}"))?;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub async fn download_reveal_file(path: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    { let _ = path; return Err("手机端暂不支持定位文件".into()); }
+    #[cfg(not(target_os = "android"))]
+    {
+        if cfg!(target_os = "macos") {
+            std::process::Command::new("open").arg("-R").arg(&path).spawn().map_err(|e| format!("定位文件失败: {e}"))?;
+        } else if cfg!(target_os = "windows") {
+            std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn().map_err(|e| format!("定位文件失败: {e}"))?;
+        } else {
+            let dir = std::path::Path::new(&path).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or(path);
+            std::process::Command::new("xdg-open").arg(dir).spawn().map_err(|e| format!("定位文件失败: {e}"))?;
+        }
+        Ok(())
     }
 }

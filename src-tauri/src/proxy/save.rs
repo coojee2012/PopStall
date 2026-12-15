@@ -1,7 +1,7 @@
 #[cfg(not(target_os = "android"))]
 use std::path::{Path, PathBuf};
 #[cfg(not(target_os = "android"))]
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 #[cfg(not(target_os = "android"))]
 use tauri_plugin_dialog::{DialogExt, FilePath};
 #[cfg(not(target_os = "android"))]
@@ -38,21 +38,38 @@ pub fn save_as_request(url: &Url, port: u16) -> Option<(String, String)> {
     Some((media_path, name))
 }
 
-/// Ask the user where to save, then stream `origin + media_path` to that file.
+#[derive(Debug, Clone)]
+pub struct SaveContext {
+    pub endpoint_id: String,
+    pub stall_title: String,
+}
+
+/// Ask the user where to save, then enqueue a managed download task.
 #[cfg(not(target_os = "android"))]
 pub async fn save_from_stage(
     app: AppHandle,
     origin: String,
     media_path: String,
     file_name: String,
+    ctx: SaveContext,
 ) -> Result<(), String> {
-    let url = format!("{}{}", origin.trim_end_matches('/'), media_path);
     let dest = pick_save_path(&app, &file_name).await?;
     let Some(dest) = dest else {
         return Ok(());
     };
-    download_to_file(&url, &dest).await?;
-    tracing::info!(path = %dest.display(), "saved stall file");
+    let req = crate::downloads::NewDownloadRequest {
+        endpoint_id: ctx.endpoint_id,
+        stall_title: ctx.stall_title,
+        media_path,
+        file_name,
+        save_path: dest.to_string_lossy().to_string(),
+        origin,
+    };
+    let record = {
+        let state = app.state::<crate::state::AppState>();
+        state.downloads.enqueue_new(app.clone(), req).await?
+    };
+    tracing::info!(id = %record.id, path = %record.save_path, "queued stall download");
     Ok(())
 }
 

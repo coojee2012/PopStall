@@ -60,6 +60,7 @@ export type ReaderState = {
   tocOpen: boolean;
   settingsOpen: boolean;
   downloadBusy: Record<string, boolean>;
+  downloadNotice: string | null;
   lightbox: LightboxState | null;
   mediaUrl: string | null;
   bootstrap: () => Promise<void>;
@@ -72,6 +73,7 @@ export type ReaderState = {
   setTocOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   download: (item: CatalogItem) => void;
+  clearDownloadNotice: () => void;
   setLightbox: (lightbox: LightboxState | null) => void;
   setMediaUrl: (url: string | null) => void;
 };
@@ -96,6 +98,7 @@ export const useReader = create<ReaderState>((set, get) => ({
   tocOpen: false,
   settingsOpen: false,
   downloadBusy: {},
+  downloadNotice: null,
   lightbox: null,
   mediaUrl: null,
 
@@ -333,14 +336,24 @@ export const useReader = create<ReaderState>((set, get) => ({
   },
 
   download(item) {
-    set((state) => ({ downloadBusy: { ...state.downloadBusy, [item.path]: true } }));
+    set((state) => ({
+      downloadBusy: { ...state.downloadBusy, [item.path]: true },
+      downloadNotice: t("已开始下载，可在闪摊主窗口的“下载”里查看进度。"),
+    }));
     try {
       window.location.assign(buildSaveAsUrl(item));
     } finally {
       window.setTimeout(() => {
         set((state) => ({ downloadBusy: { ...state.downloadBusy, [item.path]: false } }));
-      }, 800);
+      }, 1200);
+      window.setTimeout(() => {
+        set((state) => (state.downloadNotice ? { downloadNotice: null } : state));
+      }, 3500);
     }
+  },
+
+  clearDownloadNotice() {
+    set({ downloadNotice: null });
   },
 
   setLightbox(lightbox) {

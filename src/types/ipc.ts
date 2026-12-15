@@ -739,3 +739,30 @@ export type TalkLine = {
 export type TalkSnapshot = {
   lines: TalkLine[];
 };
+
+export type DownloadStatus =
+  | "queued"
+  | "running"
+  | "paused"
+  | "waiting_stall"
+  | "failed"
+  | "completed"
+  | "canceled";
+
+export type DownloadRecord = {
+  id: string;
+  endpointId: string;
+  stallTitle: string;
+  mediaPath: string;
+  fileName: string;
+  savePath: string;
+  totalBytes: number | null;
+  downloadedBytes: number;
+  speedBps: number;
+  status: DownloadStatus;
+  supportsRange: boolean;
+  error: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+  removed?: boolean;
+};

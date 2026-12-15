@@ -96,6 +96,8 @@ struct StageRequest<'a> {
     url: &'a str,
     label: &'a str,
     port: u16,
+    endpoint_id: &'a str,
+    stall_title: &'a str,
 }
 
 #[cfg(target_os = "android")]
@@ -106,20 +108,17 @@ struct LabelRequest<'a> {
 }
 
 #[cfg(target_os = "android")]
-pub fn open_stage(app: &AppHandle, label: &str, url: &str, port: u16) -> anyhow::Result<()> {
-    #[cfg(target_os = "android")]
-    {
-        app.state::<MobileHandle>()
-            .0
-            .run_mobile_plugin::<()>("openStage", StageRequest { url, label, port })
-            .map(|_| ())
-            .map_err(|err| anyhow::anyhow!("打开摊位页面失败: {err}"))
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app, label, url, port);
-        Ok(())
-    }
+pub fn open_stage(app: &AppHandle, label: &str, url: &str, port: u16, endpoint_id: &str, stall_title: &str) -> anyhow::Result<()> {
+    app.state::<MobileHandle>()
+        .0
+        .run_mobile_plugin::<()>("openStage", StageRequest { url, label, port, endpoint_id, stall_title })
+        .map(|_| ())
+        .map_err(|err| anyhow::anyhow!("打开摊位页面失败: {err}"))
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_stage(_app: &tauri::AppHandle, _label: &str, _url: &str, _port: u16, _endpoint_id: &str, _stall_title: &str) -> anyhow::Result<()> {
+    Ok(())
 }
 
 #[cfg(target_os = "android")]

@@ -13,6 +13,7 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
@@ -38,6 +39,8 @@ class OpenStageArgs {
     lateinit var url: String
     lateinit var label: String
     var port: Int = 0
+    var endpointId: String = ""
+    var stallTitle: String = ""
 }
 
 @InvokeArg
@@ -52,10 +55,24 @@ class RecognizeImageArgs {
 
 @TauriPlugin
 class SafPlugin(private val activity: Activity) : Plugin(activity) {
+    override fun load(webView: android.webkit.WebView) {
+        super.load(webView)
+        DownloadManager.init(activity, this)
+    }
+
+    fun triggerDownload(payload: JSObject) {
+        trigger("download-state", payload)
+    }
+
     @Command
     fun openStage(invoke: Invoke) {
         val args = invoke.parseArgs(OpenStageArgs::class.java)
-        StageActivity.launch(activity, args.url, args.label, args.port)
+        DownloadManager.init(activity, this)
+        if (args.endpointId.isNotEmpty()) {
+            val origin = "http://127.0.0.1:${args.port}"
+            DownloadManager.resumeWaitingForEndpoint(args.endpointId, origin)
+        }
+        StageActivity.launch(activity, args.url, args.label, args.port, args.endpointId, args.stallTitle)
         invoke.resolve()
     }
 
@@ -117,6 +134,45 @@ class SafPlugin(private val activity: Activity) : Plugin(activity) {
                 pendingUserDismiss.set(label)
             }
         }
+    }
+
+    @Command
+    fun downloadsList(invoke: Invoke) {
+        DownloadManager.init(activity, this)
+        val arr = JSArray()
+        DownloadManager.list().forEach { rec ->
+            val o = JSObject()
+            o.put("id", rec.id); o.put("endpointId", rec.endpointId); o.put("stallTitle", rec.stallTitle)
+            o.put("mediaPath", rec.mediaPath); o.put("fileName", rec.fileName); o.put("savePath", rec.saveUri)
+            o.put("totalBytes", rec.totalBytes); o.put("downloadedBytes", rec.downloadedBytes)
+            o.put("speedBps", rec.speedBps); o.put("status", rec.status); o.put("supportsRange", rec.supportsRange)
+            o.put("error", rec.error); o.put("createdAtMs", rec.createdAtMs); o.put("updatedAtMs", rec.updatedAtMs)
+            arr.put(o)
+        }
+        val out = JSObject(); out.put("items", arr); invoke.resolve(out)
+    }
+
+    @Command
+    fun downloadPause(invoke: Invoke) {
+        val id = invoke.getArgs().getString("id"); DownloadManager.pause(id); invoke.resolve()
+    }
+    @Command
+    fun downloadResume(invoke: Invoke) {
+        val id = invoke.getArgs().getString("id"); val origin = invoke.getArgs().optString("origin", null)
+        DownloadManager.resume(id, origin); invoke.resolve()
+    }
+    @Command
+    fun downloadCancel(invoke: Invoke) {
+        val id = invoke.getArgs().getString("id"); DownloadManager.cancel(id); invoke.resolve()
+    }
+    @Command
+    fun downloadRemove(invoke: Invoke) {
+        val id = invoke.getArgs().getString("id"); val deleteFile = invoke.getArgs().optBoolean("deleteFile", false)
+        invoke.resolve(JSObject().apply { put("ok", DownloadManager.remove(id, deleteFile)) })
+    }
+    @Command
+    fun downloadClearFinished(invoke: Invoke) {
+        val n = DownloadManager.clearFinished(); invoke.resolve(JSObject().apply { put("removed", n) })
     }
 
     @Command

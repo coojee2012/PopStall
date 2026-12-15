@@ -19,6 +19,7 @@ export default function App() {
   const shown = useReader((state) => state.shown);
   const paper = useReader((state) => state.paper);
   const bootstrap = useReader((state) => state.bootstrap);
+  const downloadNotice = useReader((state) => state.downloadNotice);
 
   useEffect(() => {
     void bootstrap();
@@ -78,6 +79,13 @@ export default function App() {
       style={paperStyle(paper)}
     >
       {content}
+      {downloadNotice ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
+          <div className="rounded-full border border-line/80 bg-paper/95 px-4 py-2 text-[12px] text-ink shadow-lg backdrop-blur">
+            {downloadNotice}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
