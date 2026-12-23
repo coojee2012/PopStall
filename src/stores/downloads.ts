@@ -32,6 +32,34 @@ function upsert(items: DownloadRecord[], rec: DownloadEvent): DownloadRecord[] {
   return next;
 }
 
+const ACTIVE_POLL_MS = 15000;
+const IDLE_POLL_MS = 60000;
+let pollTimer: number | null = null;
+let pollGeneration = 0;
+
+function hasActiveTransfer(items: DownloadRecord[]): boolean {
+  return items.some((it) =>
+    it.status === "running" ||
+    it.status === "queued" ||
+    it.status === "waiting_stall" ||
+    it.status === "paused");
+}
+
+function schedulePoll(get: () => DownloadsState) {
+  if (pollTimer !== null) {
+    window.clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+  const token = ++pollGeneration;
+  const delay = hasActiveTransfer(get().items) ? ACTIVE_POLL_MS : IDLE_POLL_MS;
+  pollTimer = window.setTimeout(async () => {
+    if (token !== pollGeneration) return;
+    await get().refresh();
+    if (token !== pollGeneration) return;
+    schedulePoll(get);
+  }, delay);
+}
+
 export const useDownloadsStore = create<DownloadsState>((set, get) => ({
   items: [],
   ready: false,
@@ -51,22 +79,30 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       set({ listening: true });
       const handler = (record: DownloadEvent) => {
         set((state) => ({ items: upsert(state.items, record), ready: true }));
+        schedulePoll(get);
       };
       try { await api.onDownloadState(handler); } catch {}
       try {
         const { listen } = await import("@tauri-apps/api/event");
         await listen<DownloadEvent>("plugin:popstall-mobile://download-state", (e) => handler(e.payload));
       } catch {}
-      // light poll as safety net for android/plugin event naming differences
-      window.setInterval(() => { void get().refresh(); }, 1500);
+
+      const onWake = () => {
+        if (document.visibilityState === "hidden") return;
+        void get().refresh().then(() => schedulePoll(get));
+      };
+      window.addEventListener("focus", onWake);
+      document.addEventListener("visibilitychange", onWake);
+      schedulePoll(get);
     }
     await get().refresh();
+    schedulePoll(get);
   },
-  async pause(id) { await api.downloadPause(id); await get().refresh(); },
-  async resume(id) { await api.downloadResume(id); await get().refresh(); },
-  async cancel(id) { await api.downloadCancel(id); await get().refresh(); },
-  async remove(id, deleteFile = false) { await api.downloadRemove(id, deleteFile); set((s) => ({ items: s.items.filter((it) => it.id !== id) })); },
-  async clearFinished() { await api.downloadClearFinished(); await get().refresh(); },
+  async pause(id) { await api.downloadPause(id); await get().refresh(); schedulePoll(get); },
+  async resume(id) { await api.downloadResume(id); await get().refresh(); schedulePoll(get); },
+  async cancel(id) { await api.downloadCancel(id); await get().refresh(); schedulePoll(get); },
+  async remove(id, deleteFile = false) { await api.downloadRemove(id, deleteFile); set((s) => ({ items: s.items.filter((it) => it.id !== id) })); schedulePoll(get); },
+  async clearFinished() { await api.downloadClearFinished(); await get().refresh(); schedulePoll(get); },
   async openFile(path) { await api.downloadOpenFile(path); },
   async revealFile(path) { await api.downloadRevealFile(path); },
 }));

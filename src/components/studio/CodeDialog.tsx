@@ -42,7 +42,7 @@ export function CodeDialog({ onClose }: { onClose: () => void }) {
               <X className="size-4" />
             </button>
           </div>
-          <GuestPanel embedded />
+          <GuestPanel embedded onOpened={onClose} />
         </div>
       </div>
     </div>
