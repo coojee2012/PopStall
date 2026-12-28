@@ -14,6 +14,7 @@ pub struct AppState {
     pub host_ops: Mutex<()>,
     pub host: Mutex<Option<HostSession>>,
     pub stage: Mutex<Option<StageSession>>,
+    pub yys_clicker: Mutex<Option<crate::tools::yys_clicker::YysClickerHandle>>,
 }
 
 pub struct HostSession {
@@ -46,6 +47,7 @@ impl AppState {
             host_ops: Mutex::new(()),
             host: Mutex::new(None),
             stage: Mutex::new(None),
+            yys_clicker: Mutex::new(None),
         }
     }
 

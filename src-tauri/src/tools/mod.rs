@@ -36,3 +36,4 @@ pub mod table_diff;
 pub mod text_tool;
 pub mod wechat;
 pub mod xlsx_tool;
+pub mod yys_clicker;

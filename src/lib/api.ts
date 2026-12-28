@@ -493,6 +493,27 @@ export function toolImageMark(input: string, options: ImageMarkOptions): Promise
   return invoke("tool_image_mark", { input, options });
 }
 
+export function toolYysClickerStart(config: import("../types/ipc").YysClickerConfig): Promise<import("../types/ipc").YysClickerStatus> {
+  assertHostApp();
+  return invoke("tool_yys_clicker_start", { config });
+}
+
+export function toolYysClickerStop(): Promise<void> {
+  assertHostApp();
+  return invoke("tool_yys_clicker_stop");
+}
+
+export function toolYysClickerStatus(): Promise<import("../types/ipc").YysClickerStatus> {
+  assertHostApp();
+  return invoke("tool_yys_clicker_status");
+}
+
+export function toolYysClickerMousePosition(): Promise<[number, number]> {
+  assertHostApp();
+  return invoke("tool_yys_clicker_mouse_position");
+}
+
+
 export function scanFolder(root: string, label?: string): Promise<ScanReport> {
   assertHostApp();
   if (label) {

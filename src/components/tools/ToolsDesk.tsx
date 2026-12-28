@@ -13,6 +13,7 @@ import {
   Files,
   FolderCog,
   FolderSearch,
+  Gamepad2,
   Image as ImageIcon,
   ImageDown,
   ImageMinus,
@@ -66,8 +67,9 @@ import { TableDiff } from "./TableDiff";
 import { TextTool } from "./TextTool";
 import { WechatScreenshots } from "./WechatScreenshots";
 import { XlsxToolbox } from "./XlsxToolbox";
+import { YysAssist } from "./YysAssist";
 
-type CategoryId = "document" | "image" | "file" | "share";
+type CategoryId = "document" | "image" | "file" | "share" | "game";
 
 type ToolEntry = {
   id: string;
@@ -84,9 +86,11 @@ const CATEGORIES: { id: CategoryId; label: string; icon: LucideIcon }[] = [
   { id: "image", label: "图片处理", icon: ImageIcon },
   { id: "file", label: "文件管理", icon: FolderCog },
   { id: "share", label: "分享与发布", icon: Share2 },
+  { id: "game", label: "阴阳师辅助", icon: Gamepad2 },
 ];
 
 const TOOL_COMPONENTS: Record<string, ComponentType> = {
+  "yys-assist": YysAssist,
   "wechat-screenshots": WechatScreenshots,
   "doc-convert": DocConvert,
   "pdf-toolbox": PdfToolbox,
@@ -409,6 +413,15 @@ const TOOLS: ToolEntry[] = [
     icon: ListTree,
     badge: t("HTML · 目录"),
     category: "share",
+  },
+  {
+    id: "yys-assist",
+    title: t("阴阳师自动点击"),
+    summary: t("按顺序循环点击多个屏幕位置，代替重复的手动点击。"),
+    detail: t("位置和条目可变（默认2个），可配置坐标/等待/每次点击次数/循环与偏移；支持 macOS / Windows，可读取当前鼠标坐标。"),
+    icon: Gamepad2,
+    badge: t("桌面 · 点击"),
+    category: "game",
   },
 ];
 

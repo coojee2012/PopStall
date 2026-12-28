@@ -728,6 +728,29 @@ export type ImageMarkResult = {
   errors: string[];
 };
 
+export type YysClickStep = {
+  point: [number, number];
+  waitSecs: number;
+  clicks: number;
+};
+
+export type YysClickerConfig = {
+  steps: YysClickStep[];
+  loops: number;
+  offset: number;
+  startDelaySecs: number;
+};
+
+export type YysClickerStatus = {
+  running: boolean;
+  currentLoop: number;
+  totalLoops: number;
+  phase: string;
+  countdown: number;
+  message: string;
+  config: YysClickerConfig;
+};
+
 export type TalkLine = {
   id: string;
   senderId: string;

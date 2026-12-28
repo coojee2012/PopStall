@@ -147,7 +147,11 @@ pub fn run() {
             tools::chart_tool::tool_chart_build,
             tools::big_files::tool_big_files,
             tools::calendar_tool::tool_calendar_ics,
-            tools::image_mark::tool_image_mark
+            tools::image_mark::tool_image_mark,
+            tools::yys_clicker::tool_yys_clicker_start,
+            tools::yys_clicker::tool_yys_clicker_stop,
+            tools::yys_clicker::tool_yys_clicker_status,
+            tools::yys_clicker::tool_yys_clicker_mouse_position
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
