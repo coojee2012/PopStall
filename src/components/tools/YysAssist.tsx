@@ -127,6 +127,7 @@ export function YysAssist() {
     setError("");
     try {
       await toolYysClickerStop();
+      setStatus((current) => current ? { ...current, running: false, phase: "idle", countdown: 0, message: t("已停止") } : current);
       toast(t("已发送停止信号"));
     } catch (cause) {
       setError(messageOf(cause));
@@ -173,7 +174,7 @@ export function YysAssist() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h2 className="font-serif text-xl font-medium tracking-tight sm:text-2xl">{t("阴阳师辅助")}</h2>
+        <h2 className="font-serif text-xl font-medium tracking-tight sm:text-2xl">{t("自动点击辅助")}</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           {t("循环点击两个屏幕坐标，用来代替重复的手动点击。运行时请保持目标窗口位置不变。")}
         </p>

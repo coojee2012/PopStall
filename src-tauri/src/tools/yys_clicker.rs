@@ -90,10 +90,36 @@ pub async fn tool_yys_clicker_status(state: State<'_, AppState>) -> Result<YysCl
 }
 
 #[tauri::command]
-pub async fn tool_yys_clicker_stop(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn tool_yys_clicker_stop(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let mut guard = state.yys_clicker.lock().await;
     if let Some(handle) = guard.take() {
         handle.stop.store(true, Ordering::SeqCst);
+        let mut status = handle
+            .status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        status.running = false;
+        status.phase = "idle".to_string();
+        status.countdown = 0;
+        status.message = "已停止".to_string();
+        if let Ok(mut guard) = handle.status.lock() {
+            *guard = status.clone();
+        }
+        let _ = app.emit(EVENT, status);
+    } else {
+        let _ = app.emit(
+            EVENT,
+            YysClickerStatus {
+                running: false,
+                current_loop: 0,
+                total_loops: 0,
+                phase: "idle".to_string(),
+                countdown: 0,
+                message: "已停止".to_string(),
+                config: YysClickerConfig::default(),
+            },
+        );
     }
     Ok(())
 }
@@ -385,6 +411,22 @@ fn run_loop(
     stop: Arc<AtomicBool>,
     status_arc: Arc<std::sync::Mutex<YysClickerStatus>>,
 ) {
+    fn stop_requested(
+        stop: &Arc<AtomicBool>,
+        app: &AppHandle,
+        status_arc: &Arc<std::sync::Mutex<YysClickerStatus>>,
+        status: &mut YysClickerStatus,
+    ) -> bool {
+        if !stop.load(Ordering::SeqCst) {
+            return false;
+        }
+        status.running = false;
+        status.phase = "idle".to_string();
+        status.countdown = 0;
+        status.message = "已停止".to_string();
+        emit_and_store(app, status_arc, status);
+        true
+    }
     let mut status = YysClickerStatus {
         running: true,
         current_loop: 0,
@@ -397,17 +439,18 @@ fn run_loop(
     emit_and_store(&app, &status_arc, &status);
     if config.start_delay_secs > 0 {
         if sleep_abortable(&stop, config.start_delay_secs, &app, &status, &status_arc) {
+            stop_requested(&stop, &app, &status_arc, &mut status);
             return;
         }
     }
 
     for i in 1..=config.loops {
-        if stop.load(Ordering::SeqCst) {
+        if stop_requested(&stop, &app, &status_arc, &mut status) {
             return;
         }
         let step_count = config.steps.len();
         for (idx, step) in config.steps.iter().enumerate() {
-            if stop.load(Ordering::SeqCst) {
+            if stop_requested(&stop, &app, &status_arc, &mut status) {
                 return;
             }
             let ox = rand_offset(config.offset);
@@ -456,12 +499,14 @@ fn run_loop(
                 );
                 emit_and_store(&app, &status_arc, &status);
                 if sleep_abortable(&stop, step.wait_secs, &app, &status, &status_arc) {
+                    stop_requested(&stop, &app, &status_arc, &mut status);
                     return;
                 }
             }
         }
     }
 
+    status.running = false;
     status.phase = "done".to_string();
     status.message = "任务完成".to_string();
     status.countdown = 0;
