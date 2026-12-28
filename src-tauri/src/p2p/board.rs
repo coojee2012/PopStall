@@ -4,22 +4,31 @@ use iroh::{EndpointId, SecretKey};
 use iroh_dns::pkarr::{SignedPacket, Timestamp};
 use zeroize::Zeroizing;
 
-use super::board_kdf::hkdf_sha256;
 use crate::storage::helper_prefs;
 
 pub const BOARD_NAME: &str = "_popstall";
 pub const BOOTSTRAP_LIMIT: usize = 12;
 
-/// Public half of the retired bulletin key. It is kept only as a read-only
-/// compatibility anchor; the corresponding secret is no longer in the source.
+/// Shared plaza bulletin. The secret is public on purpose: every running
+/// client merges its own endpoint id into this pkarr record so peers on
+/// different networks can find one another. A stranger only needs one live id
+/// to enter the gossip swarm; the record is not the plaza itself, carries no
+/// page bytes, and does not affect end-to-end encryption of stall traffic.
+/// Deriving this key per node makes every client publish to a different record
+/// and breaks cross-network discovery, so the shared key is the default.
+const SHARED_BOARD_SECRET: [u8; 32] = [
+    0x73, 0xf2, 0x9f, 0x6f, 0xff, 0x5f, 0x99, 0xae, 0x01, 0x28, 0x31, 0xdf, 0xa5, 0x9d, 0xc6, 0x44,
+    0xc2, 0x61, 0x52, 0x1d, 0x68, 0x0b, 0x2a, 0x49, 0xc3, 0xaf, 0x76, 0x78, 0x6e, 0xe5, 0x1e, 0x40,
+];
+
+/// Public half of the bulletin key, kept as a read-only compatibility anchor
+/// for clients that used a different publish key.
 pub const BOARD_PUBLIC_Z32: &str = "wzkb9pgmqi4xhrjnb1o9kmajspw5jutthroiiarohrw8oywkxnmo";
 
 const DEFAULT_RELAYS: &[&str] = &[
     "https://dns.iroh.link/pkarr",
     "https://staging-dns.iroh.link/pkarr",
 ];
-const DERIVE_INFO: &[u8] = b"popstall/board/publish/v1";
-const DERIVE_SALT: &[u8] = b"popstall/board/salt/v1";
 const ENV_SECRET: &str = "POPSTALL_BOARD_SECRET";
 const ENV_RELAYS: &str = "POPSTALL_PKARR_RELAYS";
 const CACHE_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
@@ -36,15 +45,12 @@ pub struct BootstrapResult {
 ///
 /// An explicit hex override wins. A malformed override disables publishing
 /// instead of silently falling back to a different identity.
-pub fn board_secret(endpoint_secret: &SecretKey) -> Option<SecretKey> {
+pub fn board_secret(_endpoint_secret: &SecretKey) -> Option<SecretKey> {
     if let Ok(raw) = std::env::var(ENV_SECRET) {
         let bytes = decode_hex32(&raw)?;
         return Some(SecretKey::from_bytes(&*bytes));
     }
-    let ikm = Zeroizing::new(endpoint_secret.to_bytes());
-    let mut okm = Zeroizing::new([0u8; 32]);
-    hkdf_sha256(&*ikm, DERIVE_SALT, DERIVE_INFO, &mut okm);
-    Some(SecretKey::from_bytes(&*okm))
+    Some(SecretKey::from_bytes(&SHARED_BOARD_SECRET))
 }
 
 fn board_publics(endpoint_secret: &SecretKey) -> Vec<EndpointId> {
@@ -421,15 +427,13 @@ mod tests {
     }
 
     #[test]
-    fn publish_key_is_derived_and_domain_separated() {
+    fn publish_key_is_shared_across_endpoints() {
         let endpoint = iroh::SecretKey::generate();
         let other = iroh::SecretKey::generate();
-        let first = board_secret(&endpoint).expect("derived secret");
-        let again = board_secret(&endpoint).expect("derived secret");
-        let second = board_secret(&other).expect("derived secret");
-        assert_eq!(first.to_bytes(), again.to_bytes());
-        assert_ne!(first.to_bytes(), endpoint.to_bytes());
-        assert_ne!(first.to_bytes(), second.to_bytes());
+        let first = board_secret(&endpoint).expect("shared secret");
+        let second = board_secret(&other).expect("shared secret");
+        assert_eq!(first.to_bytes(), second.to_bytes());
+        assert_eq!(first.public().to_z32(), BOARD_PUBLIC_Z32);
     }
 
     #[test]
@@ -482,7 +486,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_public_key_is_a_read_only_anchor() {
+    fn compatibility_anchor_and_relays_are_present() {
         assert!(legacy_public().is_some());
         assert_eq!(BOARD_PUBLIC_Z32.len(), 52);
         assert!(DEFAULT_RELAYS.contains(&"https://dns.iroh.link/pkarr"));

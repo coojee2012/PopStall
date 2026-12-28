@@ -1,5 +1,4 @@
 mod board;
-pub(crate) mod board_kdf;
 mod card;
 mod frame;
 pub(crate) mod helper;
